@@ -366,6 +366,16 @@ pub async fn ipc_kill_picsharp_sidecar_processes() -> Result<String, String> {
 }
 
 #[command]
+pub async fn ipc_exit_app<R: Runtime>(app: AppHandle<R>) {
+    // Best-effort cleanup: kill sidecar child processes so they don't outlive the app
+    if let Err(error) = kill_processes_by_name("picsharp-sidecar").await {
+        error!("[Exit App] -> Failed to kill sidecar processes: {}", error);
+    }
+    info!("[Exit App] -> Exiting PicSharp");
+    app.exit(0);
+}
+
+#[command]
 pub async fn ipc_open_devtool<R: Runtime>(app: AppHandle<R>) -> Response {
     match app.get_webview_window("main") {
         Some(main_window) => {

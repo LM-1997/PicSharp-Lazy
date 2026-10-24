@@ -72,6 +72,18 @@ const enUS = {
   'settings.general.autostart.title': 'Launch at Startup',
   'settings.general.autostart.description':
     'Automatically start the application when the system starts.',
+  // Settings.General.CloseBehavior
+  'settings.general.close_behavior.title': 'On Window Close',
+  'settings.general.close_behavior.description':
+    'Choose what happens when you click the window close button.',
+  'settings.general.close_behavior.option.ask': 'Ask every time',
+  'settings.general.close_behavior.option.minimize': 'Minimize to tray',
+  'settings.general.close_behavior.option.exit': 'Quit the app',
+  // Settings.General.ContextMenu
+  'settings.general.context_menu.title': 'Explorer Context Menu',
+  'settings.general.context_menu.description':
+    'Show a "Compress with PicSharp" option when right-clicking image or video files',
+  'context_menu.compress_label': 'Compress with PicSharp',
   // Settings.General.Update
   'settings.general.update.title': 'Auto Check Update',
   'settings.general.update.description':
@@ -147,6 +159,23 @@ const enUS = {
   // Settings.Compression.Resize.Enable
   'settings.compression.resize.enable.title': 'Image Resizing',
   'settings.compression.resize.enable.description': 'Enable image resizing during compression.',
+  // Settings.Compression.Resize.Preset
+  'settings.compression.resize.preset.title': 'Common Sizes',
+  'settings.compression.resize.preset.description':
+    'Pick a recommended size for popular platforms to fill in the dimensions.',
+  'settings.compression.resize.preset.placeholder': 'Choose a platform size',
+  'settings.compression.resize.preset.option.xhs_note': 'Xiaohongshu Note 3:4 (1080×1440)',
+  'settings.compression.resize.preset.option.xhs_square': 'Xiaohongshu Square 1:1 (1080×1080)',
+  'settings.compression.resize.preset.option.xhs_long': 'Xiaohongshu Long 9:16 (1080×1920)',
+  'settings.compression.resize.preset.option.douyin_cover': 'Douyin/Video Cover 9:16 (1080×1920)',
+  'settings.compression.resize.preset.option.wechat_first': 'WeChat Article Cover 2.35:1 (900×383)',
+  'settings.compression.resize.preset.option.wechat_second': 'WeChat Inline Image 1:1 (500×500)',
+  'settings.compression.resize.preset.option.bili_cover': 'Bilibili Cover 16:9 (1146×717)',
+  'settings.compression.resize.preset.option.weibo': 'Weibo Image 4:3 (1080×810)',
+  'settings.compression.resize.preset.option.square': 'Square 1:1 (1080×1080)',
+  'settings.compression.resize.preset.option.widescreen': 'Widescreen 16:9 (1920×1080)',
+  'settings.compression.resize.preset.option.four_three': 'Standard 4:3 (1440×1080)',
+  'settings.compression.resize.preset.option.three_two': 'Photo 3:2 (1500×1000)',
   // Settings.Compression.Resize.Dimensions
   'settings.compression.resize.dimensions.title': 'Dimensions',
   'settings.compression.resize.dimensions.description':
@@ -285,6 +314,16 @@ const enUS = {
   'tray.settings': 'Settings',
   'tray.check_update': 'Check Update',
   'tray.quit': 'Quit',
+  // Close Dialog
+  'close_dialog.title': 'Close PicSharp',
+  'close_dialog.description':
+    'Do you want to quit the app, or minimize it to the system tray and keep it running?',
+  'close_dialog.minimize': 'Minimize to Tray',
+  'close_dialog.exit': 'Quit',
+  'close_dialog.cancel': 'Cancel',
+  'close_dialog.remember': 'Remember my choice',
+  'close_dialog.working_warning':
+    'A compression task is in progress. Quitting the app will interrupt it.',
   // Undo
   'undo.original_file_not_exists': 'Original file not exists',
   'undo.output_file_not_exists': 'Output file not exists',
@@ -376,6 +415,9 @@ const enUS = {
   ns_compress: 'Compress Images',
   ns_watch_and_compress: 'Watch and Auto-Compress',
   quit: 'Quit',
+  restart_compress: 'Re-compress',
+  compress_settings: 'Compression Settings',
+  'compress_settings.description': 'Adjust compression parameters; changes take effect immediately.',
   goToSettings: 'Setting',
   no_config: 'No Config',
   beforeCompression: 'Before Compression',
@@ -393,6 +435,7 @@ const enUS = {
     'The current save type is to save to "{{path}}", but the folder does not exist',
   'tips.compressing': 'Success: {{fulfilled}}, Failed: {{rejected}}, Total Tasks: {{total}}',
   'tips.compress_completed': 'Success: {{fulfilled}}  Failed: {{rejected}}  Total Tasks: {{total}}',
+  'tips.context_menu.error': 'Failed to update the Explorer context menu',
   'tips.saving': 'Success: {{fulfilled}}, Failed: {{rejected}}, Total Tasks: {{total}}',
   'tips.save_completed': 'Success: {{fulfilled}}, Failed: {{rejected}}, Total Tasks: {{total}}',
   'tips.settings_reset_success': 'Reset completed',

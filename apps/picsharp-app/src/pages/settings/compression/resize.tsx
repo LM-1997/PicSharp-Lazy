@@ -46,6 +46,61 @@ function Enabled() {
   );
 }
 
+function Preset() {
+  const t = useI18n();
+  const { compression_resize_dimensions: resizeDimensions = [0, 0], set } = useSettingsStore(
+    useSelector([SettingsKey.CompressionResizeDimensions, 'set']),
+  );
+
+  const presets = [
+    { value: 'xhs_note', width: 1080, height: 1440 },
+    { value: 'xhs_square', width: 1080, height: 1080 },
+    { value: 'xhs_long', width: 1080, height: 1920 },
+    { value: 'douyin_cover', width: 1080, height: 1920 },
+    { value: 'wechat_first', width: 900, height: 383 },
+    { value: 'wechat_second', width: 500, height: 500 },
+    { value: 'bili_cover', width: 1146, height: 717 },
+    { value: 'weibo', width: 1080, height: 810 },
+    { value: 'square', width: 1080, height: 1080 },
+    { value: 'widescreen', width: 1920, height: 1080 },
+    { value: 'four_three', width: 1440, height: 1080 },
+    { value: 'three_two', width: 1500, height: 1000 },
+  ] as const;
+
+  const matched = presets.find(
+    (preset) => preset.width === resizeDimensions[0] && preset.height === resizeDimensions[1],
+  );
+
+  const handleChange = async (value: string) => {
+    const preset = presets.find((item) => item.value === value);
+    if (preset) {
+      await set(SettingsKey.CompressionResizeDimensions, [preset.width, preset.height]);
+    }
+  };
+
+  return (
+    <SettingItem
+      title={t('settings.compression.resize.preset.title')}
+      description={t('settings.compression.resize.preset.description')}
+    >
+      <Select value={matched?.value} onValueChange={handleChange}>
+        <SelectTrigger className='w-[240px]'>
+          <SelectValue placeholder={t('settings.compression.resize.preset.placeholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {presets.map((preset) => (
+              <SelectItem key={preset.value} value={preset.value}>
+                {t(`settings.compression.resize.preset.option.${preset.value}`)}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </SettingItem>
+  );
+}
+
 function Diamensions() {
   const t = useI18n();
   const { compression_resize_dimensions: resizeDimensions = [0, 0], set } = useSettingsStore(
@@ -195,6 +250,7 @@ function SettingsCompressionResize() {
       <Enabled />
       {enable && (
         <>
+          <Preset />
           <Diamensions />
           <Fit />
         </>

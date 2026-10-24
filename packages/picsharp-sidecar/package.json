@@ -62,7 +62,11 @@
       "node_modules/@napi-rs/**/*",
       "./dist/cluster/**/*",
       "./dist/workers/**/*",
-      "./dist/services/**/*"
+      "./dist/services/**/*",
+      "../../node_modules/.pnpm/node_modules/hono/**/*",
+      "../../node_modules/.pnpm/node_modules/zod/**/*",
+      "../../node_modules/.pnpm/node_modules/@img/**/*",
+      "../../node_modules/.pnpm/node_modules/@napi-rs/**/*"
     ]
   },
   "engines": {

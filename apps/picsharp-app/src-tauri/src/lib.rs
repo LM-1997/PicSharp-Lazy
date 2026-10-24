@@ -3,6 +3,8 @@ use inspect::Inspect;
 use log::{error, info};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use tauri::path::BaseDirectory;
 use tauri::{
     menu::{Menu, MenuItem},
@@ -19,6 +21,7 @@ mod file_ext;
 // mod image_processor;
 mod inspect;
 // mod tinify;
+mod shell;
 #[cfg(target_os = "macos")]
 #[macro_use]
 extern crate cocoa;
@@ -84,31 +87,6 @@ fn allow_file_in_scopes(app: &AppHandle, files: Vec<PathBuf>) {
     }
 }
 
-#[cfg(desktop)]
-fn set_window_open_with_files(app: &AppHandle, files: Vec<PathBuf>) {
-    let files = files
-        .into_iter()
-        .map(|f| {
-            let file = f.to_string_lossy().replace("\\", "\\\\");
-            format!("\"{file}\"",)
-        })
-        .collect::<Vec<_>>()
-        .join(",");
-    if let Some(window) = app.get_webview_window("main") {
-        let payload = format!("{{mode: \"ns_compress\", paths: [{}]}}", files);
-        info!("[set_window_open_with_files] -> payload: {}", payload);
-        let script = format!("window.LAUNCH_PAYLOAD = {};", payload);
-        if let Err(e) = window.eval(&script) {
-            error!(
-                "[set_window_open_with_files] -> Failed to set open files variable: {}",
-                e
-            );
-        }
-    } else {
-        error!("[set_window_open_with_files] -> Failed to get main window");
-    }
-}
-
 #[allow(unused_variables)]
 #[allow(dead_code)]
 #[cfg(desktop)]
@@ -169,6 +147,72 @@ fn get_files_from_argv(argv: Vec<String>) -> Vec<PathBuf> {
     files
 }
 
+/// Accumulates files handed to the app (launch argv, single-instance forwards,
+/// macOS Opened events) and delivers them to the frontend as one batch.
+///
+/// Windows invokes a static shell verb once per selected file, so a
+/// multi-selection spawns several instances in quick succession; the debounce
+/// merges them into a single `ns_compress` event.
+#[derive(Default)]
+struct LaunchFiles {
+    files: Mutex<Vec<PathBuf>>,
+    main_window_ready: AtomicBool,
+    flush_scheduled: AtomicBool,
+}
+
+#[cfg(desktop)]
+fn push_launch_files(app: &AppHandle, files: Vec<PathBuf>) {
+    if files.is_empty() {
+        return;
+    }
+    allow_file_in_scopes(app, files.clone());
+    let state = app.state::<LaunchFiles>();
+    {
+        let mut all = state.files.lock().unwrap();
+        for file in files {
+            if !all.contains(&file) {
+                all.push(file);
+            }
+        }
+    }
+    if !state.flush_scheduled.swap(true, Ordering::SeqCst) {
+        let handle = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+            flush_launch_files(&handle);
+        });
+    }
+}
+
+fn flush_launch_files(app: &AppHandle) {
+    let state = app.state::<LaunchFiles>();
+    state.flush_scheduled.store(false, Ordering::SeqCst);
+    if !state.main_window_ready.load(Ordering::SeqCst) {
+        // The frontend has not registered its listeners yet; the `ready`
+        // listener will flush once it reports in.
+        return;
+    }
+    let files = std::mem::take(&mut *state.files.lock().unwrap());
+    if files.is_empty() {
+        return;
+    }
+    let payload: Vec<String> = files
+        .iter()
+        .map(|f| f.to_string_lossy().to_string())
+        .collect();
+    info!("[Launch Files] -> Delivering {} file(s) to the frontend", payload.len());
+    if let Err(error) = app.emit("ns_compress", payload) {
+        error!("[Launch Files] -> Failed to emit ns_compress: {}", error);
+        // Keep them so a later flush can retry
+        let mut all = state.files.lock().unwrap();
+        for file in files {
+            if !all.contains(&file) {
+                all.push(file);
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -190,20 +234,7 @@ pub fn run() {
                 });
                 let files = get_files_from_argv(args.clone());
                 if !files.is_empty() {
-                    allow_file_in_scopes(app, files.clone());
-                    app.emit(
-                        "ns_compress",
-                        files
-                            .iter()
-                            .map(|f| f.to_string_lossy().to_string())
-                            .collect::<Vec<_>>(),
-                    )
-                    .unwrap_or_else(|error| {
-                        error!(
-                            "[Single Instance Emit] -> Failed to emit ns_compress event: {}",
-                            error
-                        );
-                    });
+                    push_launch_files(app, files);
                 }
             }
         }))
@@ -255,7 +286,10 @@ pub fn run() {
             command::ipc_open_system_preference_notifications,
             command::ipc_kill_processes_by_name,
             command::ipc_kill_picsharp_sidecar_processes,
+            command::ipc_exit_app,
             command::ipc_open_devtool,
+            shell::ipc_set_shell_context_menu,
+            shell::ipc_shell_context_menu_enabled,
             window::ipc_spawn_window,
             #[cfg(target_os = "macos")]
             macos::traffic_light::set_traffic_lights,
@@ -268,6 +302,7 @@ pub fn run() {
             let videos = std::sync::Arc::new(video::VideoService::new(app.path().app_data_dir()?.join("video")));
             videos.start_maintenance();
             app.manage(videos);
+            app.manage(LaunchFiles::default());
             match init_settings(&app.handle()) {
                 Ok(()) => {
                     info!("[init_settings] -> Settings initialized");
@@ -293,24 +328,38 @@ pub fn run() {
             {
                 let files = get_files_from_argv(std::env::args().collect());
                 if !files.is_empty() {
-                    let app_handle = app.handle().clone();
-                    allow_file_in_scopes(&app_handle, files.clone());
-                    app.listen("window-ready", move |_| {
-                        info!("[Setup] -> Launching with files: {:?}", files);
-                        set_window_open_with_files(&app_handle, files.clone());
-                    });
+                    push_launch_files(&app.handle(), files);
                 }
             }
-            app.handle()
-                .emit("window-ready", ())
-                .unwrap_or_else(|error| {
-                    error!("[Setup] -> Failed to emit window-ready event: {}", error);
+
+            // The frontend emits `ready` (with the window label) once its
+            // event listeners are registered; until then ns_compress events
+            // would be dropped, so delivery waits for this signal.
+            {
+                let app_handle = app.handle().clone();
+                app.listen("ready", move |event| {
+                    if event.payload().trim_matches('"') == "main" {
+                        info!("[Setup] -> Main window frontend is ready");
+                        let state = app_handle.state::<LaunchFiles>();
+                        state.main_window_ready.store(true, Ordering::SeqCst);
+                        flush_launch_files(&app_handle);
+                    }
                 });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("Error while running Picsharp application")
         .run(|app, event| {
+            if let tauri::RunEvent::Exit = &event {
+                // Sidecar child processes must not outlive the app: an orphaned
+                // sidecar keeps its exe file locked and breaks the next
+                // installer run ("Error opening file for writing").
+                let _ =
+                    tauri::async_runtime::block_on(command::kill_processes_by_name(
+                        "picsharp-sidecar",
+                    ));
+            }
             if let tauri::RunEvent::ExitRequested { api, .. } = &event {
                 let videos = app.state::<std::sync::Arc<video::VideoService>>();
                 if !videos.idle() {
@@ -336,13 +385,17 @@ pub fn run() {
                     tauri::WindowEvent::CloseRequested { api, .. } => {
                         if let Some(win) = app.get_webview_window(label.as_str()) {
                             if label == "main" {
-                                win.hide().unwrap_or_else(|error| {
+                                // Delegate the decision to the frontend: it asks the user
+                                // whether to exit or minimize to the system tray.
+                                api.prevent_close();
+                                if let Err(error) = win.emit("main-close-requested", ()) {
                                     error!(
-                                        "[Close Requested] -> Failed to hide main window: {}",
+                                        "[Close Requested] -> Failed to emit main-close-requested: {}",
                                         error
                                     );
-                                });
-                                api.prevent_close();
+                                    // Fallback: keep the window reachable via the tray
+                                    let _ = win.hide();
+                                }
                             } else {
                                 win.destroy().unwrap_or_else(|error| {
                                     error!(
@@ -383,12 +436,7 @@ pub fn run() {
                     .into_iter()
                     .filter_map(|url| url.to_file_path().ok())
                     .collect::<Vec<_>>();
-
-                let app_handler_clone = app.clone();
-                allow_file_in_scopes(app, files.clone());
-                app.listen("window-ready", move |_| {
-                    set_window_open_with_files(&app_handler_clone, files.clone());
-                });
+                push_launch_files(app, files);
             }
         });
 }

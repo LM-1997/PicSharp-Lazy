@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import ToolbarVideoCancel from './toolbar-video-cancel';
 import ToolbarCompress from './toolbar-compress';
+import ToolbarRestart from './toolbar-restart';
+import ToolbarSettings from './toolbar-settings';
 import { Separator } from '@/components/ui/separator';
 import ToolbarReset from './toolbar-exit';
 import ToolbarInfo from './toolbar-info';
@@ -18,11 +20,15 @@ function Toolbar(props: ToolbarProps) {
         <div className='flex items-center justify-center gap-2'>
           <ToolbarInfo />
           <ToolbarVideoCancel />
-          {mode === 'classic' && (
+          {mode === 'classic' ? (
             <>
               <Separator orientation='vertical' />
+              <ToolbarSettings />
               <ToolbarCompress />
+              <ToolbarRestart />
             </>
+          ) : (
+            <ToolbarSettings />
           )}
           {getCurrentWebviewWindow().label === 'main' && (
             <>

@@ -45,6 +45,7 @@
     "core:webview:allow-webview-show",
     "core:window:allow-create",
     "core:window:allow-show",
+    "core:window:allow-hide",
     "core:window:allow-set-title",
     "core:window:allow-set-always-on-top",
     "core:window:allow-set-fullscreen",

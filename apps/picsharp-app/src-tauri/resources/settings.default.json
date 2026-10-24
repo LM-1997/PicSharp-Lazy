@@ -32,5 +32,6 @@
   "tinypng_api_keys": [],
   "tinypng_preserve_metadata": ["copyright", "creator", "location"],
   "video_preset": "compact",
-  "video_output_folder": ""
+  "video_output_folder": "",
+  "close_behavior": "ask"
 }

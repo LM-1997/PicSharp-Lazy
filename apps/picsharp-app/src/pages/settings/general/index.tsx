@@ -1,10 +1,12 @@
 import { Card } from '@/components/ui/card';
 import Autostart from './autostart';
+import CloseBehavior from './close-behavior';
+import ContextMenu from './context-menu';
 import Language from './language';
 import Notification from './notification';
 import Section from '../section';
 import Update from './update';
-import { isMac } from '@/utils';
+import { isMac, isWindows } from '@/utils';
 import Privacy from './privacy';
 import { useEffect } from 'react';
 import { useReport } from '@/hooks/useReport';
@@ -27,6 +29,8 @@ export default function SettingsGeneral() {
         <Language />
         <Notification />
         <Autostart />
+        <CloseBehavior />
+        {isWindows && <ContextMenu />}
         <Update />
         {/* <Privacy /> */}
       </Card>

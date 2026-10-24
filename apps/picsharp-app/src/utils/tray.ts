@@ -1,6 +1,7 @@
 import { Menu } from '@tauri-apps/api/menu';
 import { TrayIcon, TrayIconOptions } from '@tauri-apps/api/tray';
 import { defaultWindowIcon } from '@tauri-apps/api/app';
+import { invoke } from '@tauri-apps/api/core';
 import { t } from '@/i18n';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -54,7 +55,7 @@ export async function createTrayMenu() {
         id: 'quit',
         text: t('tray.quit'),
         action: () => {
-          getCurrentWindow().destroy();
+          invoke('ipc_exit_app');
         },
         accelerator: 'CmdOrCtrl+Q',
       },

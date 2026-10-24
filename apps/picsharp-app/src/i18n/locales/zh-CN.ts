@@ -72,6 +72,17 @@ export default {
   // General.Autostart
   'settings.general.autostart.title': '开机自动启动',
   'settings.general.autostart.description': '开机后自动启动应用',
+  // Settings.General.CloseBehavior
+  'settings.general.close_behavior.title': '关闭窗口时',
+  'settings.general.close_behavior.description': '点击窗口关闭按钮时的行为',
+  'settings.general.close_behavior.option.ask': '每次询问',
+  'settings.general.close_behavior.option.minimize': '最小化到托盘',
+  'settings.general.close_behavior.option.exit': '退出应用',
+  // Settings.General.ContextMenu
+  'settings.general.context_menu.title': '资源管理器右键菜单',
+  'settings.general.context_menu.description':
+    '右键图片或视频文件时，显示“使用 PicSharp 压缩”选项',
+  'context_menu.compress_label': '使用 PicSharp 压缩',
   // Settings.General.Update
   'settings.general.update.title': '自动检查更新',
   'settings.general.update.description': '当有新版本可用时,自动检查更新并通知',
@@ -141,6 +152,22 @@ export default {
   // Settings.Compression.Resize.Enable
   'settings.compression.resize.enable.title': '尺寸调整',
   'settings.compression.resize.enable.description': '在压缩时启用图片尺寸调整',
+  // Settings.Compression.Resize.Preset
+  'settings.compression.resize.preset.title': '常用尺寸',
+  'settings.compression.resize.preset.description': '选择新媒体平台的推荐尺寸，快速填入宽高',
+  'settings.compression.resize.preset.placeholder': '选择平台尺寸',
+  'settings.compression.resize.preset.option.xhs_note': '小红书笔记 3:4（1080×1440）',
+  'settings.compression.resize.preset.option.xhs_square': '小红书方图 1:1（1080×1080）',
+  'settings.compression.resize.preset.option.xhs_long': '小红书长图 9:16（1080×1920）',
+  'settings.compression.resize.preset.option.douyin_cover': '抖音/视频号封面 9:16（1080×1920）',
+  'settings.compression.resize.preset.option.wechat_first': '公众号首图 2.35:1（900×383）',
+  'settings.compression.resize.preset.option.wechat_second': '公众号次图 1:1（500×500）',
+  'settings.compression.resize.preset.option.bili_cover': 'B站封面 16:9（1146×717）',
+  'settings.compression.resize.preset.option.weibo': '微博配图 4:3（1080×810）',
+  'settings.compression.resize.preset.option.square': '通用方图 1:1（1080×1080）',
+  'settings.compression.resize.preset.option.widescreen': '通用横图 16:9（1920×1080）',
+  'settings.compression.resize.preset.option.four_three': '通用横图 4:3（1440×1080）',
+  'settings.compression.resize.preset.option.three_two': '通用横图 3:2（1500×1000）',
   // Settings.Compression.Resize.Dimensions
   'settings.compression.resize.dimensions.title': '尺寸参数',
   'settings.compression.resize.dimensions.description':
@@ -273,6 +300,14 @@ export default {
   'tray.settings': '设置',
   'tray.check_update': '检查更新',
   'tray.quit': '退出',
+  // Close Dialog
+  'close_dialog.title': '关闭 PicSharp',
+  'close_dialog.description': '您想要退出应用，还是最小化到系统托盘继续运行？',
+  'close_dialog.minimize': '最小化到托盘',
+  'close_dialog.exit': '退出',
+  'close_dialog.cancel': '取消',
+  'close_dialog.remember': '记住我的选择',
+  'close_dialog.working_warning': '当前有压缩任务正在进行，退出应用将中断任务。',
   // Undo
   'undo.original_file_not_exists': '原始文件不存在',
   'undo.output_file_not_exists': '输出文件不存在',
@@ -364,6 +399,9 @@ export default {
   ns_compress: '图片压缩',
   ns_watch_and_compress: '监控新增图片、视频并自动压缩',
   quit: '退出',
+  restart_compress: '重新压缩',
+  compress_settings: '压缩设置',
+  'compress_settings.description': '调整压缩参数，更改立即生效',
   goToSettings: '前往设置',
   no_config: '未配置',
   beforeCompression: '压缩前',
@@ -379,6 +417,7 @@ export default {
   'tips.save_to_folder_not_exists': '当前保存方式为保存到"{{path}}"，但该文件夹不存在',
   'tips.compressing': '正在压缩... 成功：{{fulfilled}}，失败：{{rejected}}，总任务数：{{total}}',
   'tips.compress_completed': '成功：{{fulfilled}}  失败：{{rejected}}  总任务数：{{total}}',
+  'tips.context_menu.error': '设置资源管理器右键菜单失败',
   'tips.saving': '正在保存... 成功：{{fulfilled}}，失败：{{rejected}}，总任务数：{{total}}',
   'tips.save_completed': '保存完成，成功：{{fulfilled}}，失败：{{rejected}}，总任务数：{{total}}',
   'tips.settings_reset_success': '重置完成',

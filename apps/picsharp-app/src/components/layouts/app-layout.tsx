@@ -1,7 +1,8 @@
 import ErrorBoundary from '../error-boundary';
 import { Outlet } from 'react-router';
-import { useEffect, useRef, useLayoutEffect, useContext } from 'react';
+import { useEffect, useRef, useLayoutEffect, useContext, useState } from 'react';
 import { emit, UnlistenFn } from '@tauri-apps/api/event';
+import { invoke } from '@tauri-apps/api/core';
 import { PageProgress, PageProgressRef } from '../fullscreen-progress';
 import { isFunction } from 'radash';
 import { parseOpenWithFiles } from '@/utils/launch';
@@ -10,7 +11,7 @@ import useCompressionStore from '@/store/compression';
 import useSettingsStore from '@/store/settings';
 import { isValidArray, isProd, isLinux, isMac } from '@/utils';
 import { parsePaths } from '@/utils/fs';
-import { VALID_MEDIA_EXTS, SettingsKey } from '@/constants';
+import { VALID_MEDIA_EXTS, SettingsKey, CloseBehavior } from '@/constants';
 import { useNavigate } from '@/hooks/useNavigate';
 import { spawnWindow } from '@/utils/window';
 import { useI18n } from '@/i18n';
@@ -27,6 +28,7 @@ import { PathTagsInput } from '../path-tags-input';
 import { TooltipProvider } from '../ui/tooltip';
 import { useTrafficLightStore } from '@/store/trafficLight';
 import { useReport } from '@/hooks/useReport';
+import CloseConfirmDialog, { CloseDialogAction } from '../close-confirm-dialog';
 
 if (isProd) {
   window.oncontextmenu = (e) => {
@@ -40,11 +42,28 @@ export default function AppLayout() {
   const t = useI18n();
   const { messageApi } = useContext(AppContext);
   const r = useReport();
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [closeDialogWorking, setCloseDialogWorking] = useState(false);
+
+  const handleCloseDialogChoose = async (action: CloseDialogAction, remember: boolean) => {
+    if (remember) {
+      await useSettingsStore.getState().set(
+        SettingsKey.CloseBehavior,
+        action === 'exit' ? CloseBehavior.Exit : CloseBehavior.Minimize,
+      );
+    }
+    if (action === 'exit') {
+      await invoke('ipc_exit_app');
+    } else {
+      await WebviewWindow.getCurrent().hide();
+    }
+  };
 
   useEffect(() => {
     let unlistenNsCompress: UnlistenFn | null = null;
     let unlistenNsWatchAndCompress: UnlistenFn | null = null;
     let unlistenDeepLink: UnlistenFn | null = null;
+    let unlistenMainClose: UnlistenFn | null = null;
 
     async function process(mode: string, paths: string[]) {
       if (isValidArray(paths)) {
@@ -194,6 +213,23 @@ export default function AppLayout() {
       });
     };
 
+    async function handleMainCloseRequest() {
+      const currentWindow = WebviewWindow.getCurrent();
+      unlistenMainClose = await currentWindow.listen('main-close-requested', async () => {
+        if (currentWindow.label !== 'main') return;
+        const behavior =
+          useSettingsStore.getState()[SettingsKey.CloseBehavior] || CloseBehavior.Ask;
+        if (behavior === CloseBehavior.Minimize) {
+          await currentWindow.hide();
+        } else if (behavior === CloseBehavior.Exit) {
+          await invoke('ipc_exit_app');
+        } else {
+          setCloseDialogWorking(useCompressionStore.getState().working);
+          setCloseDialogOpen(true);
+        }
+      });
+    }
+
     let timer;
     useAppStore.getState().initAppPath();
     if (WebviewWindow.getCurrent().label === 'main') {
@@ -208,6 +244,7 @@ export default function AppLayout() {
         checkForUpdate();
       }
       handleNsInspect();
+      handleMainCloseRequest();
     }
     handleOpenWithFiles();
     handleDeepLink();
@@ -217,6 +254,7 @@ export default function AppLayout() {
       isFunction(unlistenNsCompress) && unlistenNsCompress();
       isFunction(unlistenNsWatchAndCompress) && unlistenNsWatchAndCompress();
       isFunction(unlistenDeepLink) && unlistenDeepLink();
+      isFunction(unlistenMainClose) && unlistenMainClose();
     };
   }, []);
 
@@ -272,6 +310,12 @@ export default function AppLayout() {
             <Outlet />
           </main>
         </div>
+        <CloseConfirmDialog
+          open={closeDialogOpen}
+          onOpenChange={setCloseDialogOpen}
+          onChoose={handleCloseDialogChoose}
+          working={closeDialogWorking}
+        />
       </div>
     </ErrorBoundary>
   );

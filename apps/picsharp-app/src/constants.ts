@@ -73,6 +73,13 @@ export enum SettingsKey {
   CompressionWatchIgnoreNinePatch = 'compression_watch_ignore_nine_patch',
   TinypngApiKeys = 'tinypng_api_keys',
   TinypngPreserveMetadata = 'tinypng_preserve_metadata',
+  CloseBehavior = 'close_behavior',
+}
+
+export enum CloseBehavior {
+  Ask = 'ask',
+  Minimize = 'minimize',
+  Exit = 'exit',
 }
 
 export enum CompressionMode {

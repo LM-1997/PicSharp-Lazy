@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import EventEmitter from 'eventemitter3';
 import useAppStore from './app';
+import { ICompressor } from '@/utils/compressor';
 import { clearImageViewerCache } from '@/components/image-viewer/cache';
 import { trimWatchHistory } from '@/utils/watch-history';
 
@@ -20,6 +21,7 @@ interface CompressionAction {
   setWatchingFolder: (path: string) => void;
   setFiles: (files: FileInfo[]) => void;
   removeFile: (path: string) => void;
+  restartCompression: () => void;
   reset: () => void;
   trimWatchHistory: () => void;
 }
@@ -73,6 +75,32 @@ const useCompressionStore = create<CompressionState & CompressionAction>((set, g
         selectedFiles,
       });
     }
+  },
+  restartCompression: () => {
+    clearImageViewerCache();
+    useAppStore.getState().clearImageCache();
+    const files = get().files.map((file) => ({
+      ...file,
+      status: ICompressor.Status.Pending,
+      compressedBytesSize: 0,
+      formattedCompressedBytesSize: '',
+      compressedDiskSize: 0,
+      formattedCompressedDiskSize: '',
+      compressRate: '',
+      outputPath: '',
+      originalTempPath: '',
+      originalTempPathConverted: '',
+      errorMessage: undefined,
+      convertResults: undefined,
+      ssim: 0,
+      videoPhase: undefined,
+      videoProgress: undefined,
+    }));
+    set({
+      files,
+      fileMap: new Map(files.map((file) => [file.path, file])),
+      selectedFiles: files.map((file) => file.path),
+    });
   },
   reset: () => {
     clearImageViewerCache();

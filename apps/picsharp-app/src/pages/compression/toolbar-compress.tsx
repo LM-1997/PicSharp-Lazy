@@ -112,6 +112,9 @@ function ToolbarCompress() {
     );
 
   const handleCompress = async () => {
+    // Read fresh state so programmatic triggers (restart_compress) see the
+    // file list as it was just reset, not as of the last render
+    const { selectedFiles, fileMap } = useCompressionStore.getState();
     r('classic_compress_start', {
       files_num: selectedFiles.length,
     });
@@ -335,6 +338,21 @@ function ToolbarCompress() {
       setInCompressing(false);
     }
   };
+
+  // Triggered by the restart toolbar button after file states are reset
+  const handleCompressRef = useRef(handleCompress);
+  useEffect(() => {
+    handleCompressRef.current = handleCompress;
+  });
+  useEffect(() => {
+    const handler = () => {
+      handleCompressRef.current();
+    };
+    eventEmitter.on('restart_compress', handler);
+    return () => {
+      eventEmitter.off('restart_compress', handler);
+    };
+  }, [eventEmitter]);
 
   return (
     <Button size='sm' disabled={disabledCompress} onClick={handleCompress} className='relative'>

@@ -13,6 +13,7 @@ import {
   ResizeFit,
   WatermarkType,
   WatermarkPosition,
+  CloseBehavior,
 } from '@/constants';
 import { downloadDir, appDataDir, join } from '@tauri-apps/api/path';
 import { copyFile } from '@tauri-apps/plugin-fs';
@@ -64,6 +65,7 @@ interface SettingsState {
     status: 'valid' | 'invalid';
   }>;
   [SettingsKey.TinypngPreserveMetadata]: TinypngMetadata[];
+  [SettingsKey.CloseBehavior]: CloseBehavior;
 }
 
 interface SettingsAction {
@@ -118,6 +120,7 @@ const useSettingsStore = create(
         TinypngMetadata.Creator,
         TinypngMetadata.Location,
       ],
+      [SettingsKey.CloseBehavior]: CloseBehavior.Ask,
       init: async (reload = false) => {
         const appDataDirPath = await appDataDir();
         const settingsFilePath = await join(appDataDirPath, SETTINGS_FILE_NAME);
