@@ -108,7 +108,8 @@ export function applyJob(file: FileInfo, job: VideoJob) {
 export async function compressVideo(file: FileInfo): Promise<ICompressor.ResultItem> {
   if (activeRequests.has(file.path)) throw new Error('此视频已经在压缩队列中。');
   const { eventEmitter } = useCompressionStore.getState();
-  const { video_preset, video_output_folder } = useSettingsStore.getState();
+  const state = useSettingsStore.getState();
+  const { video_preset, video_output_folder } = state;
   activeRequests.set(file.path, file);
   cancellationRequests.delete(file.path);
   file.status = ICompressor.Status.Processing;
@@ -126,6 +127,18 @@ export async function compressVideo(file: FileInfo): Promise<ICompressor.ResultI
     const output = await invoke<VideoOutput>('ipc_compress_video', {
       path: file.path,
       preset: video_preset,
+      settings: {
+        container: state.video_container,
+        codec: state.video_codec,
+        quality_mode: state.video_quality_mode,
+        crf: state.video_crf,
+        bitrate_kbps: state.video_bitrate_kbps,
+        framerate: state.video_framerate,
+        resolution: state.video_resolution,
+        audio: state.video_audio,
+        speed: state.video_speed,
+        custom_args: state.video_custom_args,
+      },
       directory: video_output_folder || null,
       watchVersion: file.watchVersion || null,
     });
@@ -239,4 +252,82 @@ export async function listenVideoJobs(): Promise<UnlistenFn> {
       unlisten();
     }
   };
+}
+
+/**
+ * Builds a representative ffmpeg command from the current video settings,
+ * mirroring the argument assembly in src-tauri/src/video/engine.rs. The
+ * actual command is constructed per input file at compression time.
+ */
+export function buildVideoCommandPreview(settings: {
+  container: string;
+  codec: string;
+  quality_mode: string;
+  crf: number;
+  bitrate_kbps: number;
+  framerate: number;
+  resolution: string;
+  audio: string;
+  speed: string;
+  custom_args: string;
+}): string {
+  const parts: string[] = ['ffmpeg', '-i', '输入视频'];
+  const speed = settings.speed === 'slow' ? 0 : settings.speed === 'fast' ? 2 : 1;
+  const bitrate = `${settings.bitrate_kbps}k`;
+  switch (settings.codec) {
+    case 'h264':
+    case 'hevc':
+      parts.push('-c:v', settings.codec === 'h264' ? 'libx264' : 'libx265');
+      parts.push('-preset', ['slow', 'medium', 'fast'][speed]);
+      if (settings.quality_mode === 'bitrate') parts.push('-b:v', bitrate);
+      else parts.push('-crf', String(settings.crf));
+      parts.push('-pix_fmt', 'yuv420p');
+      break;
+    case 'vp9':
+      parts.push('-c:v', 'libvpx-vp9', '-deadline', 'good', '-cpu-used', ['2', '4', '5'][speed]);
+      if (settings.quality_mode === 'bitrate') parts.push('-b:v', bitrate);
+      else parts.push('-crf', String(settings.crf), '-b:v', '0');
+      parts.push('-pix_fmt', 'yuv420p', '-row-mt', '1');
+      break;
+    default:
+      parts.push('-c:v', 'libsvtav1', '-preset', ['4', '6', '9'][speed]);
+      if (settings.quality_mode === 'bitrate') parts.push('-b:v', bitrate);
+      else parts.push('-crf', String(settings.crf));
+      parts.push('-pix_fmt', 'yuv420p10le', '-svtav1-params', 'lp=3');
+      break;
+  }
+  const targets: Record<string, number> = { '1080p': 1080, '720p': 720, '480p': 480 };
+  if (targets[settings.resolution]) {
+    const target = targets[settings.resolution];
+    parts.push(
+      '-vf',
+      `scale=trunc(min(1\,${target}/min(iw\,ih))*iw/2)*2:trunc(min(1\,${target}/min(iw\,ih))*ih/2)*2`,
+    );
+  }
+  if (settings.audio === 'mute') {
+    parts.push('-an');
+  } else {
+    const webm = settings.container === 'webm';
+    const [encoder, audioBitrate] =
+      settings.audio === 'aac192'
+        ? webm
+          ? ['libopus', '160k']
+          : ['aac', '192k']
+        : settings.audio === 'aac128'
+          ? webm
+            ? ['libopus', '96k']
+            : ['aac', '128k']
+          : webm
+            ? ['libopus', '128k']
+            : ['aac', '192k'];
+    parts.push('-c:a:0', encoder, '-b:a:0', audioBitrate);
+  }
+  if (settings.framerate > 0) parts.push('-r', String(settings.framerate));
+  else parts.push('-fps_mode', 'passthrough');
+  if (settings.container === 'mp4' || settings.container === 'mov') {
+    parts.push('-movflags', '+faststart');
+  }
+  if (settings.custom_args.trim()) parts.push(...settings.custom_args.trim().split(/\s+/));
+  parts.push(`输出视频.${settings.container || 'mp4'}`);
+  return parts.join(' ');
 }

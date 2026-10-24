@@ -5,29 +5,19 @@ import { Folder, RefreshCw, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { SettingsKey, VideoPreset } from '@/constants';
+import { SettingsKey } from '@/constants';
 import useSettingsStore from '@/store/settings';
 import useSelector from '@/hooks/useSelector';
 import { useI18n } from '@/i18n';
 import Section from '../section';
 import SettingItem from '../setting-item';
+import Advanced from './advanced';
 
 export default function SettingsVideo() {
   const t = useI18n();
-  const {
-    video_preset: preset,
-    video_output_folder: folder,
-    set,
-  } = useSettingsStore(
-    useSelector([SettingsKey.VideoPreset, SettingsKey.VideoOutputFolder, 'set']),
+  const { video_output_folder: folder, set } = useSettingsStore(
+    useSelector([SettingsKey.VideoOutputFolder, 'set']),
   );
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
@@ -51,32 +41,6 @@ export default function SettingsVideo() {
   return (
     <Section>
       <Card>
-        <SettingItem title={t('video.preset')}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div>
-                <Select
-                  value={preset}
-                  onValueChange={(value: VideoPreset) => set(SettingsKey.VideoPreset, value)}
-                >
-                  <SelectTrigger className='min-w-[180px]'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(['compact', 'balanced', 'compatible'] as const).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(`video.preset.${value}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent className='max-w-xs'>
-              {t(`video.preset.${preset}.detail`)}
-            </TooltipContent>
-          </Tooltip>
-        </SettingItem>
         <SettingItem title={t('video.output')}>
           <div className='flex items-center gap-1'>
             <Tooltip>
@@ -114,6 +78,7 @@ export default function SettingsVideo() {
           </div>
         </SettingItem>
       </Card>
+      <Advanced />
       <Card>
         <SettingItem title={t('video.engine')} description={error || undefined}>
           <div className='flex items-center gap-2'>

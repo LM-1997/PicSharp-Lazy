@@ -33,5 +33,15 @@
   "tinypng_preserve_metadata": ["copyright", "creator", "location"],
   "video_preset": "compact",
   "video_output_folder": "",
+  "video_container": "mp4",
+  "video_codec": "av1",
+  "video_quality_mode": "crf",
+  "video_crf": 35,
+  "video_bitrate_kbps": 2000,
+  "video_framerate": 0,
+  "video_resolution": "source",
+  "video_audio": "auto",
+  "video_speed": "medium",
+  "video_custom_args": "",
   "close_behavior": "ask"
 }

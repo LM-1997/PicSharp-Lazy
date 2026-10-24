@@ -26,6 +26,68 @@ const enUS = {
   'video.history_empty': 'No video compression history yet',
   'video.cancel_all': 'Cancel video tasks',
 
+  // Video advanced settings
+  'video.settings.platform.title': 'Platform Preset',
+  'video.settings.platform.description':
+    'One click applies a recommended parameter bundle; tweak individual settings afterwards as needed',
+  'video.settings.platform.placeholder': 'Choose a platform',
+  'video.settings.platform.option.douyin': 'Douyin / Channels (1080p · H.264 · 30fps)',
+  'video.settings.platform.option.xhs': 'Xiaohongshu (1080p · H.264 · 30fps)',
+  'video.settings.platform.option.bili': 'Bilibili upload (1080p · H.264 · 30fps)',
+  'video.settings.platform.option.wechat': 'WeChat sharing (720p · ~1Mbps · small)',
+  'video.settings.platform.option.compact': 'Smallest size (AV1 · CRF 47)',
+  'video.settings.platform.option.balanced': 'Balanced (AV1 · CRF 35)',
+  'video.settings.platform.option.compatible': 'Wide compatibility (H.264 · CRF 28)',
+  'video.settings.container.title': 'Container',
+  'video.settings.container.description':
+    'Output wrapper format; MP4 is the most compatible, WebM only accepts VP9/AV1',
+  'video.settings.container.option.mp4': 'MP4 (recommended)',
+  'video.settings.container.option.mov': 'MOV (QuickTime)',
+  'video.settings.container.option.mkv': 'MKV (multi audio tracks)',
+  'video.settings.container.option.webm': 'WebM (web friendly)',
+  'video.settings.codec.title': 'Video Codec',
+  'video.settings.codec.description':
+    'H.264 plays everywhere; H.265 is smaller but not on every device; AV1 has the best compression but encodes slower; VP9 fits WebM',
+  'video.settings.codec.option.h264': 'H.264 (compatible)',
+  'video.settings.codec.option.hevc': 'H.265 / HEVC',
+  'video.settings.codec.option.av1': 'AV1 (smallest)',
+  'video.settings.codec.option.vp9': 'VP9',
+  'video.settings.quality.title': 'Quality / Bitrate',
+  'video.settings.quality.description':
+    'CRF is constant quality: lower is better (0-51 for H.264/265, 0-63 for AV1/VP9), typically 18-35; bitrate mode targets a fixed bandwidth in kbps',
+  'video.settings.quality.option.crf': 'CRF quality',
+  'video.settings.quality.option.bitrate': 'Target bitrate',
+  'video.settings.framerate.title': 'Framerate',
+  'video.settings.framerate.description':
+    'Lowering the framerate shrinks the file significantly; "keep source" leaves it untouched',
+  'video.settings.framerate.source': 'Keep source',
+  'video.settings.resolution.title': 'Resolution',
+  'video.settings.resolution.description':
+    'Scales the shorter edge down to the target, never upscales; works for portrait videos too',
+  'video.settings.resolution.option.source': 'Keep source',
+  'video.settings.resolution.option.1080p': '1080p',
+  'video.settings.resolution.option.720p': '720p',
+  'video.settings.resolution.option.480p': '480p',
+  'video.settings.audio.title': 'Audio',
+  'video.settings.audio.description':
+    'Auto copies AAC and transcodes the rest to AAC 192k; the WebM container switches to Opus automatically',
+  'video.settings.audio.option.auto': 'Auto (copy when possible)',
+  'video.settings.audio.option.aac192': 'AAC 192k (high)',
+  'video.settings.audio.option.aac128': 'AAC 128k (standard)',
+  'video.settings.audio.option.mute': 'Mute (drop audio)',
+  'video.settings.speed.title': 'Encoding Speed',
+  'video.settings.speed.description':
+    'Slower yields smaller files but takes longer; pick fast or medium for batches',
+  'video.settings.speed.option.slow': 'Slow (smallest)',
+  'video.settings.speed.option.medium': 'Medium (recommended)',
+  'video.settings.speed.option.fast': 'Fast (saves time)',
+  'video.settings.custom_args.title': 'Custom FFmpeg Args',
+  'video.settings.custom_args.description':
+    'FFmpeg arguments appended to the end of the command (double quotes supported); they can override earlier settings, e.g. -tune animation -x264-params keyint=120',
+  'video.settings.command.title': 'FFmpeg Command Preview',
+  'video.settings.command.description':
+    'The ffmpeg command for the current settings (illustrative; the real one is built per input file)',
+
   // Common
   'common.no_image_to_compress': 'No supported images or videos found',
   'common.drag_and_drop': 'Drop to compress',

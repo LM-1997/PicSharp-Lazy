@@ -90,10 +90,10 @@ fn publication_never_overwrites_and_history_recovers_interrupted_jobs() {
     std::fs::write(&temp, b"original").unwrap();
     let output_dir = root.join("output");
     std::fs::create_dir_all(&output_dir).unwrap();
-    let named = publish(&temp, &output_dir, "原片.name").unwrap();
+    let named = publish(&temp, &output_dir, "原片.name", "mp4").unwrap();
     assert_eq!(named, output_dir.join("原片.name.mp4"));
-    let first = publish(&temp, &root, "source").unwrap();
-    let second = publish(&temp, &root, "source").unwrap();
+    let first = publish(&temp, &root, "source", "mp4").unwrap();
+    let second = publish(&temp, &root, "source", "mp4").unwrap();
     assert_eq!(first, root.join("source_2.mp4"));
     assert_eq!(second, root.join("source_3.mp4"));
     assert_eq!(std::fs::read(&temp).unwrap(), b"original");
@@ -183,7 +183,7 @@ async fn real_ffmpeg_presets_audio_padding_cancellation_and_hdr() {
                 &root,
                 &root.join("logs"),
                 &nanoid::nanoid!(),
-                preset,
+                &engine::VideoSettings::from_preset(preset),
                 &cancel,
                 |_| {},
             )
@@ -223,6 +223,7 @@ async fn real_ffmpeg_presets_audio_padding_cancellation_and_hdr() {
             &root.join("logs"),
             "cancel-test",
             Preset::Balanced,
+            &engine::VideoSettings::from_preset(Preset::Balanced),
             &cancel,
             |_| {
                 stop.store(true, Ordering::SeqCst);
@@ -242,6 +243,7 @@ async fn real_ffmpeg_presets_audio_padding_cancellation_and_hdr() {
             &root.join("logs"),
             "hdr-test",
             Preset::Compact,
+            &engine::VideoSettings::from_preset(Preset::Compact),
             &cancel,
             |_| {}
         )

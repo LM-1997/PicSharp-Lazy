@@ -21,6 +21,7 @@ import Threshold from '@/pages/settings/compression/threshold';
 import Convert from '@/pages/settings/compression/convert';
 import Resize from '@/pages/settings/compression/resize';
 import Watermark from '@/pages/settings/compression/watermark';
+import VideoAdvancedSettings from '@/pages/settings/video/advanced';
 
 function ToolbarSettings() {
   const t = useI18n();
@@ -65,6 +66,7 @@ function ToolbarSettings() {
           <Card>
             <Watermark />
           </Card>
+          <VideoAdvancedSettings />
         </div>
       </SheetContent>
     </Sheet>

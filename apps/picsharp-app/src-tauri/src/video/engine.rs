@@ -29,6 +29,243 @@ pub enum Preset {
     Balanced,
     Compatible,
 }
+
+/// Full user-controlled encoding configuration. Owned by the frontend
+/// settings store and passed along with every compression job.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", default)]
+pub struct VideoSettings {
+    pub container: String,    // mp4 | mov | mkv | webm
+    pub codec: String,        // h264 | hevc | av1 | vp9
+    pub quality_mode: String, // crf | bitrate
+    pub crf: f64,
+    pub bitrate_kbps: u64,
+    pub framerate: f64, // 0 keeps the source framerate
+    pub resolution: String, // source | 1080p | 720p | 480p
+    pub audio: String,      // auto | aac192 | aac128 | mute
+    pub speed: String,      // slow | medium | fast
+    pub custom_args: String, // extra ffmpeg args, appended verbatim
+}
+
+impl Default for VideoSettings {
+    fn default() -> Self {
+        Self {
+            container: "mp4".into(),
+            codec: "av1".into(),
+            quality_mode: "crf".into(),
+            crf: 35.0,
+            bitrate_kbps: 2000,
+            framerate: 0.0,
+            resolution: "source".into(),
+            audio: "auto".into(),
+            speed: "medium".into(),
+            custom_args: String::new(),
+        }
+    }
+}
+
+impl VideoSettings {
+    pub fn from_preset(preset: Preset) -> Self {
+        match preset {
+            Preset::Compact => Self {
+                codec: "av1".into(),
+                crf: 47.0,
+                ..Self::default()
+            },
+            Preset::Balanced => Self {
+                codec: "av1".into(),
+                crf: 35.0,
+                ..Self::default()
+            },
+            Preset::Compatible => Self {
+                codec: "h264".into(),
+                crf: 28.0,
+                speed: "slow".into(),
+                ..Self::default()
+            },
+        }
+    }
+
+    pub fn output_extension(&self) -> &str {
+        match self.container.as_str() {
+            "mov" => "mov",
+            "mkv" => "mkv",
+            "webm" => "webm",
+            _ => "mp4",
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if !matches!(self.output_extension(), "mp4" | "mov" | "mkv" | "webm") {
+            return Err("不支持的视频容器格式。".into());
+        }
+        if !matches!(self.codec.as_str(), "h264" | "hevc" | "av1" | "vp9") {
+            return Err("不支持的视频编码。".into());
+        }
+        if self.output_extension() == "webm"
+            && matches!(self.codec.as_str(), "h264" | "hevc")
+        {
+            return Err(
+                "WebM 容器不支持 H.264/H.265，请改用 MP4/MKV，或把编码切换为 AV1/VP9。".into(),
+            );
+        }
+        if self.quality_mode == "bitrate" && self.bitrate_kbps == 0 {
+            return Err("目标码率不能为 0，请填写有效的 kbps 数值。".into());
+        }
+        Ok(())
+    }
+
+    fn resolution_target(&self) -> Option<u32> {
+        match self.resolution.as_str() {
+            "1080p" => Some(1080),
+            "720p" => Some(720),
+            "480p" => Some(480),
+            _ => None,
+        }
+    }
+
+    /// Encoder and quality arguments for the configured codec.
+    pub fn encoder_args(&self, info: &MediaInfo) -> Vec<String> {
+        let speed = match self.speed.as_str() {
+            "slow" => 0usize,
+            "fast" => 2,
+            _ => 1,
+        };
+        let bitrate = format!("{}k", self.bitrate_kbps);
+        let mut args: Vec<String> = Vec::new();
+        match self.codec.as_str() {
+            "h264" | "hevc" => {
+                let encoder = if self.codec == "h264" { "libx264" } else { "libx265" };
+                args.extend(strings(&["-c:v", encoder]));
+                args.extend(strings(&["-preset", ["slow", "medium", "fast"][speed]]));
+                if self.quality_mode == "bitrate" {
+                    args.extend(strings(&["-b:v", &bitrate]));
+                } else {
+                    let crf = self.crf.clamp(0.0, 51.0) as i32;
+                    args.extend(strings(&["-crf", &crf.to_string()]));
+                }
+                args.extend(strings(&["-pix_fmt", "yuv420p"]));
+            }
+            "vp9" => {
+                args.extend(strings(&["-c:v", "libvpx-vp9"]));
+                args.extend(strings(&["-deadline", "good", "-cpu-used", &["2", "4", "5"][speed]]));
+                if self.quality_mode == "bitrate" {
+                    args.extend(strings(&["-b:v", &bitrate]));
+                } else {
+                    let crf = self.crf.clamp(0.0, 63.0) as i32;
+                    args.extend(strings(&["-crf", &crf.to_string(), "-b:v", "0"]));
+                }
+                args.extend(strings(&["-pix_fmt", "yuv420p", "-row-mt", "1"]));
+            }
+            _ => {
+                // AV1 / libsvtav1
+                args.extend(strings(&["-c:v", "libsvtav1"]));
+                args.extend(strings(&["-preset", &["4", "6", "9"][speed]]));
+                if self.quality_mode == "bitrate" {
+                    args.extend(strings(&["-b:v", &bitrate]));
+                } else {
+                    let crf = self.crf.clamp(0.0, 63.0) as i32;
+                    args.extend(strings(&["-crf", &crf.to_string()]));
+                }
+                args.extend(strings(&["-pix_fmt", "yuv420p10le"]));
+                // SVT >= 2.3 uses parallelism levels, not CPU counts. Keep CRF,
+                // preset and lookahead unchanged; lower parallelism only costs time.
+                let lp = if info.width.saturating_mul(info.height) > 1920 * 1080 {
+                    "lp=2"
+                } else {
+                    "lp=3"
+                };
+                args.extend(strings(&["-svtav1-params", lp]));
+            }
+        }
+        args
+    }
+
+    /// Scale filter (caps the shorter edge, never upscales, keeps even
+    /// dimensions) or the odd-dimension pad when keeping the source size.
+    pub fn filter_args(&self, info: &MediaInfo) -> Vec<String> {
+        if let Some(target) = self.resolution_target() {
+            let expression = format!(
+                "scale=trunc(min(1\\,{t}/min(iw\\,ih))*iw/2)*2:trunc(min(1\\,{t}/min(iw\\,ih))*ih/2)*2",
+                t = target
+            );
+            strings(&["-vf", &expression])
+        } else if info.width % 2 != 0 || info.height % 2 != 0 {
+            strings(&["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"])
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Per-stream audio arguments. WebM only accepts Opus/Vorbis, so AAC
+    /// requests are mapped to Opus for that container.
+    pub fn audio_args(&self, info: &MediaInfo) -> Vec<String> {
+        if self.audio == "mute" {
+            return strings(&["-an"]);
+        }
+        let webm = self.output_extension() == "webm";
+        let mut args: Vec<String> = Vec::new();
+        for (index, codec) in info.audio.iter().enumerate() {
+            let (encoder, bitrate) = match (self.audio.as_str(), webm) {
+                ("aac192", false) => ("aac", "192k"),
+                ("aac128", false) => ("aac", "128k"),
+                ("aac192", true) => ("libopus", "160k"),
+                ("aac128", true) => ("libopus", "96k"),
+                // auto: copy AAC when the container accepts it
+                (_, false) if codec == "aac" => ("copy", ""),
+                (_, false) => ("aac", "192k"),
+                (_, true) => ("libopus", "128k"),
+            };
+            args.extend(strings(&[&format!("-c:a:{index}"), encoder]));
+            if !bitrate.is_empty() {
+                args.extend(strings(&[&format!("-b:a:{index}"), bitrate]));
+            }
+        }
+        args
+    }
+
+    /// Framerate and muxer arguments.
+    pub fn muxer_args(&self) -> Vec<String> {
+        let mut args: Vec<String> = Vec::new();
+        if self.framerate > 0.0 {
+            args.extend(strings(&["-r", &format!("{}", self.framerate)]));
+        } else {
+            args.extend(strings(&["-fps_mode", "passthrough"]));
+        }
+        if matches!(self.output_extension(), "mp4" | "mov") {
+            args.extend(strings(&["-movflags", "+faststart"]));
+        }
+        args
+    }
+
+    /// User-provided extra arguments, appended verbatim before the output.
+    pub fn custom_args(&self) -> Vec<String> {
+        split_args(&self.custom_args)
+    }
+}
+
+/// Splits an argument string on whitespace, respecting double quotes.
+fn split_args(input: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    for ch in input.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            c if c.is_whitespace() && !quoted => {
+                if !current.is_empty() {
+                    out.push(std::mem::take(&mut current));
+                }
+            }
+            c => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
+
 impl Preset {
     fn args(self, info: &MediaInfo) -> Vec<String> {
         let args = match self {
@@ -292,6 +529,49 @@ pub fn encode_args(input: &Path, temp: &Path, info: &MediaInfo, preset: Preset) 
     args
 }
 
+/// Assembles the ffmpeg command from the full user-controlled settings.
+/// Custom arguments are appended last so they can override earlier flags.
+pub fn encode_args_with_settings(
+    input: &Path,
+    temp: &Path,
+    info: &MediaInfo,
+    settings: &VideoSettings,
+) -> Vec<String> {
+    let mut args = strings(&[
+        "-hide_banner",
+        "-nostdin",
+        "-n",
+        "-threads",
+        "2",
+        "-filter_threads",
+        "2",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+    ]);
+    args.push(input.to_string_lossy().into_owned());
+    args.extend(strings(&[
+        "-map",
+        &format!("0:{}", info.video_index),
+        "-map",
+        "0:a?",
+        "-map_metadata",
+        "-1",
+        "-map_chapters",
+        "-1",
+        "-sn",
+        "-dn",
+    ]));
+    args.extend(settings.encoder_args(info));
+    args.extend(settings.filter_args(info));
+    args.extend(settings.audio_args(info));
+    args.extend(settings.muxer_args());
+    args.extend(settings.custom_args());
+    args.extend(strings(&["-progress", "pipe:1", "-nostats"]));
+    args.push(temp.to_string_lossy().into_owned());
+    args
+}
+
 pub struct TempFile(pub PathBuf);
 impl Drop for TempFile {
     fn drop(&mut self) {
@@ -380,7 +660,7 @@ impl Engine {
         directory: &Path,
         logs: &Path,
         id: &str,
-        preset: Preset,
+        settings: &VideoSettings,
         cancel: &Cancel,
         progress: impl Fn(Progress),
     ) -> Result<Output, String> {
@@ -390,14 +670,16 @@ impl Engine {
                 "此视频是 HDR。当前仅处理 SDR，请先导出 SDR 版本，以避免亮度或颜色失真。".into(),
             );
         }
-        if preset != Preset::Compatible && info.width.min(info.height) < 64 {
-            return Err("AV1 不支持此视频的小尺寸，请选择「广泛兼容」后重试。".into());
+        if settings.codec == "av1" && info.width.min(info.height) < 64 {
+            return Err("AV1 不支持此视频的小尺寸，请把编码切换为 H.264 后重试。".into());
         }
+        settings.validate()?;
         std::fs::create_dir_all(directory).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(logs).map_err(|e| e.to_string())?;
-        let temp = TempFile(directory.join(format!(".picsharp-video-{id}.mp4")));
+        let extension = settings.output_extension();
+        let temp = TempFile(directory.join(format!(".picsharp-video-{id}.{extension}")));
         let log = logs.join(format!("{id}.log"));
-        let args = encode_args(input, &temp.0, &info, preset);
+        let args = encode_args_with_settings(input, &temp.0, &info, settings);
         let mut err = std::fs::File::create(&log).map_err(|e| e.to_string())?;
         use std::io::Write;
         writeln!(
@@ -440,9 +722,15 @@ impl Engine {
         }
         let output_info = self.inspect(&temp.0, cancel).await?;
         let bytes = std::fs::metadata(&temp.0).map_err(|e| e.to_string())?.len();
+        // Muting audio intentionally drops every audio stream.
+        let expected_audio_streams = if settings.audio == "mute" {
+            0
+        } else {
+            info.audio.len()
+        };
         if bytes == 0
             || (output_info.duration - info.duration).abs() >= 1.0_f64.max(info.duration * 0.01)
-            || output_info.audio.len() != info.audio.len()
+            || output_info.audio.len() != expected_audio_streams
         {
             return Err("输出完整性检查未通过，未保存成品；原视频未改动。".into());
         }
@@ -454,6 +742,7 @@ impl Engine {
                 .file_stem()
                 .and_then(|n| n.to_str())
                 .unwrap_or("video"),
+            extension,
         )?;
         // Removing the staging hard link changes ctime; stamp only the final version.
         drop(temp);
@@ -469,14 +758,14 @@ impl Engine {
     }
 }
 
-pub fn publish(temp: &Path, directory: &Path, stem: &str) -> Result<PathBuf, String> {
+pub fn publish(temp: &Path, directory: &Path, stem: &str, extension: &str) -> Result<PathBuf, String> {
     for index in 0..10000 {
         let suffix = if index == 0 {
             String::new()
         } else {
             format!("_{}", index + 1)
         };
-        let path = directory.join(format!("{stem}{suffix}.mp4"));
+        let path = directory.join(format!("{stem}{suffix}.{extension}"));
         match std::fs::hard_link(temp, &path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,

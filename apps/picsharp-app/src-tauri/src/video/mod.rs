@@ -349,6 +349,7 @@ pub async fn ipc_compress_video(
     app: tauri::AppHandle,
     path: String,
     preset: Preset,
+    settings: Option<engine::VideoSettings>,
     directory: Option<String>,
     watch_version: Option<String>,
     state: tauri::State<'_, Arc<VideoService>>,
@@ -356,6 +357,15 @@ pub async fn ipc_compress_video(
     if state.exiting.load(Ordering::SeqCst) {
         return Err(engine::CANCELLED.into());
     }
+    let settings = match settings {
+        Some(settings) => {
+            settings
+                .validate()
+                .map_err(|e| format!("视频设置有误：{e}"))?;
+            settings
+        }
+        None => engine::VideoSettings::from_preset(preset),
+    };
     let path = dunce::canonicalize(path).map_err(|e| format!("无法读取视频：{e}"))?;
     validate_extension(&path)?;
     check_watch_input(&state, &path, watch_version.as_deref())?;
@@ -423,7 +433,7 @@ pub async fn ipc_compress_video(
                 &directory,
                 &state.root.join("logs"),
                 &id,
-                preset,
+                &settings,
                 &cancel,
                 |progress| {
                     state.update(&app, &id, false, |j| j.progress = progress);

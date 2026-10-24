@@ -26,6 +26,58 @@ export const VALID_VIDEO_EXTS = [
 export const VALID_MEDIA_EXTS = [...VALID_IMAGE_EXTS, ...VALID_VIDEO_EXTS];
 export type VideoPreset = 'compact' | 'balanced' | 'compatible';
 
+export enum VideoContainer {
+  Mp4 = 'mp4',
+  Mov = 'mov',
+  Mkv = 'mkv',
+  Webm = 'webm',
+}
+
+export enum VideoCodec {
+  H264 = 'h264',
+  Hevc = 'hevc',
+  Av1 = 'av1',
+  Vp9 = 'vp9',
+}
+
+export enum VideoQualityMode {
+  Crf = 'crf',
+  Bitrate = 'bitrate',
+}
+
+export enum VideoResolution {
+  Source = 'source',
+  P1080 = '1080p',
+  P720 = '720p',
+  P480 = '480p',
+}
+
+export enum VideoAudio {
+  Auto = 'auto',
+  Aac192 = 'aac192',
+  Aac128 = 'aac128',
+  Mute = 'mute',
+}
+
+export enum VideoSpeed {
+  Slow = 'slow',
+  Medium = 'medium',
+  Fast = 'fast',
+}
+
+export interface VideoEncodeSettings {
+  container: VideoContainer;
+  codec: VideoCodec;
+  quality_mode: VideoQualityMode;
+  crf: number;
+  bitrate_kbps: number;
+  framerate: number;
+  resolution: VideoResolution;
+  audio: VideoAudio;
+  speed: VideoSpeed;
+  custom_args: string;
+}
+
 export const VALID_IMAGE_MIME_TYPES = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -45,6 +97,16 @@ export enum SettingsKey {
   PrivacyMode = 'privacy_mode',
   VideoPreset = 'video_preset',
   VideoOutputFolder = 'video_output_folder',
+  VideoContainer = 'video_container',
+  VideoCodec = 'video_codec',
+  VideoQualityMode = 'video_quality_mode',
+  VideoCrf = 'video_crf',
+  VideoBitrateKbps = 'video_bitrate_kbps',
+  VideoFramerate = 'video_framerate',
+  VideoResolution = 'video_resolution',
+  VideoAudio = 'video_audio',
+  VideoSpeed = 'video_speed',
+  VideoCustomArgs = 'video_custom_args',
   CompressionMode = 'compression_mode',
   CompressionType = 'compression_type',
   CompressionLevel = 'compression_level',

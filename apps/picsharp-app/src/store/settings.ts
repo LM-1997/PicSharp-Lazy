@@ -14,6 +14,12 @@ import {
   WatermarkType,
   WatermarkPosition,
   CloseBehavior,
+  VideoContainer,
+  VideoCodec,
+  VideoQualityMode,
+  VideoResolution,
+  VideoAudio,
+  VideoSpeed,
 } from '@/constants';
 import { downloadDir, appDataDir, join } from '@tauri-apps/api/path';
 import { copyFile } from '@tauri-apps/plugin-fs';
@@ -24,6 +30,16 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 interface SettingsState {
   [SettingsKey.VideoPreset]: VideoPreset;
   [SettingsKey.VideoOutputFolder]: string;
+  [SettingsKey.VideoContainer]: VideoContainer;
+  [SettingsKey.VideoCodec]: VideoCodec;
+  [SettingsKey.VideoQualityMode]: VideoQualityMode;
+  [SettingsKey.VideoCrf]: number;
+  [SettingsKey.VideoBitrateKbps]: number;
+  [SettingsKey.VideoFramerate]: number;
+  [SettingsKey.VideoResolution]: VideoResolution;
+  [SettingsKey.VideoAudio]: VideoAudio;
+  [SettingsKey.VideoSpeed]: VideoSpeed;
+  [SettingsKey.VideoCustomArgs]: string;
   appDataDirPath: string;
   settingsFilePath: string;
   defaultSettingsFilePath: string;
@@ -81,6 +97,16 @@ const useSettingsStore = create(
     (set, get) => ({
       [SettingsKey.VideoPreset]: 'compact',
       [SettingsKey.VideoOutputFolder]: '',
+      [SettingsKey.VideoContainer]: VideoContainer.Mp4,
+      [SettingsKey.VideoCodec]: VideoCodec.Av1,
+      [SettingsKey.VideoQualityMode]: VideoQualityMode.Crf,
+      [SettingsKey.VideoCrf]: 35,
+      [SettingsKey.VideoBitrateKbps]: 2000,
+      [SettingsKey.VideoFramerate]: 0,
+      [SettingsKey.VideoResolution]: VideoResolution.Source,
+      [SettingsKey.VideoAudio]: VideoAudio.Auto,
+      [SettingsKey.VideoSpeed]: VideoSpeed.Medium,
+      [SettingsKey.VideoCustomArgs]: '',
       appDataDirPath: '',
       settingsFilePath: '',
       defaultSettingsFilePath: '',
