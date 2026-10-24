@@ -490,6 +490,8 @@ function Resolution() {
   );
   const options = [
     { value: VideoResolution.Source, label: t('video.settings.resolution.option.source') },
+    { value: VideoResolution.P2160, label: t('video.settings.resolution.option.2160p') },
+    { value: VideoResolution.P1440, label: t('video.settings.resolution.option.1440p') },
     { value: VideoResolution.P1080, label: t('video.settings.resolution.option.1080p') },
     { value: VideoResolution.P720, label: t('video.settings.resolution.option.720p') },
     { value: VideoResolution.P480, label: t('video.settings.resolution.option.480p') },

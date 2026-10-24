@@ -121,6 +121,8 @@ impl VideoSettings {
 
     fn resolution_target(&self) -> Option<u32> {
         match self.resolution.as_str() {
+            "2160p" => Some(2160),
+            "1440p" => Some(1440),
             "1080p" => Some(1080),
             "720p" => Some(720),
             "480p" => Some(480),

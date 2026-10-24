@@ -13,6 +13,9 @@ const PopoverContent = () => {
   const { files } = useCompressionStore(useSelector(['files']));
   const t = useI18n();
 
+  const imageCount = files.filter((file) => file.mediaType !== 'video').length;
+  const videoCount = files.filter((file) => file.mediaType === 'video').length;
+
   const originalSize = files.reduce((acc, file) => {
     return acc + (file.bytesSize || 0);
   }, 0);
@@ -36,8 +39,13 @@ const PopoverContent = () => {
   return (
     <div className='flex items-center'>
       <div className='flex flex-col items-center'>
-        <div className='text-sm'>{t('compression.toolbar.info.total_files')}</div>
-        <div className='text-lg font-bold'>{files.length}</div>
+        <div className='text-sm'>{t('compression.toolbar.info.total_images')}</div>
+        <div className='text-lg font-bold'>{imageCount}</div>
+      </div>
+      <Separator orientation='vertical' className='mx-6 h-[40px]' />
+      <div className='flex flex-col items-center'>
+        <div className='text-sm'>{t('compression.toolbar.info.total_videos')}</div>
+        <div className='text-lg font-bold'>{videoCount}</div>
       </div>
       <Separator orientation='vertical' className='mx-6 h-[40px]' />
       <div className='flex flex-col items-center'>

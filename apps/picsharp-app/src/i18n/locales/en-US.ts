@@ -69,6 +69,8 @@ const enUS = {
   'video.settings.resolution.description':
     'Scales the shorter edge down to the target, never upscales; works for portrait videos too',
   'video.settings.resolution.option.source': 'Keep source',
+  'video.settings.resolution.option.2160p': '2160p (4K)',
+  'video.settings.resolution.option.1440p': '1440p (2K)',
   'video.settings.resolution.option.1080p': '1080p',
   'video.settings.resolution.option.720p': '720p',
   'video.settings.resolution.option.480p': '480p',
@@ -466,6 +468,8 @@ const enUS = {
   'compression.file_action.undo': 'Undo',
   'compression.file_action.delete_in_list': 'Remove from Current List',
   'compression.toolbar.info.total_files': 'Total',
+  'compression.toolbar.info.total_images': 'Images',
+  'compression.toolbar.info.total_videos': 'Videos',
   'compression.toolbar.info.files_size': 'Storage Space',
   'compression.toolbar.info.saved_volume': 'Space Saved',
   'compression.toolbar.info.saved_volume_rate': 'Reduced',

@@ -47,6 +47,8 @@ export enum VideoQualityMode {
 
 export enum VideoResolution {
   Source = 'source',
+  P2160 = '2160p',
+  P1440 = '1440p',
   P1080 = '1080p',
   P720 = '720p',
   P480 = '480p',
