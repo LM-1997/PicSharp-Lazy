@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useContext } from 'react';
+import { memo, useEffect, useRef, useContext, useState } from 'react';
 import { openPath, revealItemInDir } from '@tauri-apps/plugin-opener';
 import useCompressionStore from '@/store/compression';
 import useSelector from '@/hooks/useSelector';
@@ -28,6 +28,7 @@ import useAppStore from '@/store/app';
 import { copyImage } from '@/utils/clipboard';
 import ImgTag from '@/components/img-tag';
 import { Button } from '@/components/ui/button';
+import FileSettingsDialog from './file-settings-dialog';
 import { Progress } from '@/components/ui/progress';
 import { cancelVideo, compressVideo, videoTime, requestVideoPreview } from '@/utils/video';
 export interface FileCardProps {
@@ -42,6 +43,7 @@ function FileCard(props: FileCardProps) {
   const file = fileMap.get(path);
   const imgRef = useRef<ImageViewerRef>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { messageApi } = useContext(AppContext);
   const { sidecar } = useAppStore(useSelector(['sidecar']));
 
@@ -250,6 +252,14 @@ function FileCard(props: FileCardProps) {
         type: 'separator',
       });
     }
+    const settingsMenuItem: ImperativeContextMenuItem = {
+      type: 'item',
+      name: t('compression.file_action.file_settings'),
+      onClick: async () => {
+        setSettingsOpen(true);
+      },
+    };
+    menuItems.push(settingsMenuItem);
     menuItems.push(openFileMenuItem);
     menuItems.push(revealMenuItem);
     menuItems.push({
@@ -536,6 +546,7 @@ function FileCard(props: FileCardProps) {
           </>
         )}
       </div>
+          <FileSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} path={path} />
     </div>
   );
 }

@@ -1,5 +1,11 @@
 import type { ICompressor } from '../utils/compressor';
-import type { CompressionOutputMode } from '../constants';
+import type {
+  CompressionOutputMode,
+  ConvertFormat,
+  ResizeFit,
+  CompressionType,
+  VideoEncodeSettings,
+} from '../constants';
 
 declare global {
   interface ConvertResult {
@@ -17,6 +23,21 @@ declare global {
     };
   }
 
+  /** Per-file image compression overrides; unset fields fall back to the
+   *  batch settings from the settings store. */
+  interface ImageFileCustomSettings {
+    compressionType?: CompressionType;
+    compressionLevel?: number;
+    outputMode?: CompressionOutputMode;
+    saveAsFileSuffix?: string;
+    saveToFolder?: string;
+    resizeEnable?: boolean;
+    resizeDimensions?: [number, number];
+    resizeFit?: ResizeFit;
+    convertEnable?: boolean;
+    convertTypes?: ConvertFormat[];
+  }
+
   interface FileInfo {
     watchVersion?: string;
     mediaType?: 'image' | 'video';
@@ -24,6 +45,10 @@ declare global {
     videoThumbnail?: string;
     videoPhase?: string;
     videoProgress?: import('../utils/video').VideoProgress;
+    /** Full per-file video settings; unset fields fall back to batch settings. */
+    videoSettings?: Partial<VideoEncodeSettings>;
+    /** Per-file image compression overrides. */
+    customSettings?: ImageFileCustomSettings;
     id: string;
     name: string;
     path: string;

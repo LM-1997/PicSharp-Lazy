@@ -18,6 +18,8 @@ import {
   VideoCodec,
   VideoQualityMode,
   VideoResolution,
+  VideoRotation,
+  VideoAspect,
   VideoAudio,
   VideoSpeed,
 } from '@/constants';
@@ -37,6 +39,8 @@ interface SettingsState {
   [SettingsKey.VideoBitrateKbps]: number;
   [SettingsKey.VideoFramerate]: number;
   [SettingsKey.VideoResolution]: VideoResolution;
+  [SettingsKey.VideoRotation]: VideoRotation;
+  [SettingsKey.VideoAspect]: VideoAspect;
   [SettingsKey.VideoAudio]: VideoAudio;
   [SettingsKey.VideoSpeed]: VideoSpeed;
   [SettingsKey.VideoCustomArgs]: string;
@@ -104,6 +108,8 @@ const useSettingsStore = create(
       [SettingsKey.VideoBitrateKbps]: 2000,
       [SettingsKey.VideoFramerate]: 0,
       [SettingsKey.VideoResolution]: VideoResolution.Source,
+      [SettingsKey.VideoRotation]: VideoRotation.R0,
+      [SettingsKey.VideoAspect]: VideoAspect.Source,
       [SettingsKey.VideoAudio]: VideoAudio.Auto,
       [SettingsKey.VideoSpeed]: VideoSpeed.Medium,
       [SettingsKey.VideoCustomArgs]: '',

@@ -555,6 +555,14 @@ export default class Compressor {
     };
   }
 
+  /** Per-file compression level override or the batch level. */
+  private levelOf = (file: FileInfo) =>
+    file.customSettings?.compressionLevel ?? this.options.compressionLevel;
+
+  /** Per-file lossy/lossless override or the batch type. */
+  private typeOf = (file: FileInfo) =>
+    file.customSettings?.compressionType ?? this.options.compressionType;
+
   private selectHandler = (file: FileInfo) => {
     return this.handlers[file.ext](file).catch((error: string) => {
       return Promise.reject({
@@ -629,6 +637,7 @@ export default class Compressor {
   private process = async <T extends ICompressor.CompressType>(
     type: string,
     payload: ICompressor.CompressPayloadMap[T],
+    file?: FileInfo,
   ) => {
     try {
       const response = await fetch(`${this.options.sidecarDomain}/api/compress/${type}`, {
@@ -642,18 +651,21 @@ export default class Compressor {
             {
               limit_compress_rate: this.options.limitCompressRate,
               save: {
-                mode: this.options.save.mode,
-                new_file_suffix: this.options.save.newFileSuffix,
-                new_folder_path: this.options.save.newFolderPath,
+                mode: file?.customSettings?.outputMode ?? this.options.save.mode,
+                new_file_suffix:
+                  file?.customSettings?.saveAsFileSuffix ?? this.options.save.newFileSuffix,
+                new_folder_path:
+                  file?.customSettings?.saveToFolder ?? this.options.save.newFolderPath,
               },
               temp_dir: this.options.tempDir,
               watch_version: this.watchVersions.get(payload.input_path),
-              convert_enable: this.options.convertEnable,
-              convert_types: this.options.convertTypes,
+              convert_enable: file?.customSettings?.convertEnable ?? this.options.convertEnable,
+              convert_types: file?.customSettings?.convertTypes ?? this.options.convertTypes,
               convert_alpha: this.options.convertAlpha,
-              resize_dimensions: this.options.resizeDimensions,
-              resize_enable: this.options.resizeEnable,
-              resize_fit: this.options.resizeFit,
+              resize_dimensions:
+                file?.customSettings?.resizeDimensions ?? this.options.resizeDimensions,
+              resize_enable: file?.customSettings?.resizeEnable ?? this.options.resizeEnable,
+              resize_fit: file?.customSettings?.resizeFit ?? this.options.resizeFit,
               keep_metadata: this.options.keepMetadata,
               watermark_type: this.options.watermarkType,
               watermark_position: this.options.watermarkPosition,
@@ -680,97 +692,133 @@ export default class Compressor {
   };
 
   jpeg = async (file: FileInfo) => {
-    return this.process('jpeg', {
-      input_path: file.path,
-      process_options: {
-        ...JPEG_COMPRESSION_LEVEL_PRESET[this.options.compressionLevel],
-        force: true,
+    return this.process(
+      'jpeg',
+      {
+        input_path: file.path,
+        process_options: {
+          ...JPEG_COMPRESSION_LEVEL_PRESET[this.levelOf(file)],
+          force: true,
+        },
       },
-    });
+      file,
+    );
   };
 
   png = async (file: FileInfo) => {
-    if (this.options.compressionType === CompressionType.Lossless) {
-      return this.process('png/lossless', {
-        input_path: file.path,
-        process_options: {
-          strip: !this.options?.keepMetadata,
-          force: true,
-          lossless: true,
+    if (this.typeOf(file) === CompressionType.Lossless) {
+      return this.process(
+        'png/lossless',
+        {
+          input_path: file.path,
+          process_options: {
+            strip: !this.options?.keepMetadata,
+            force: true,
+            lossless: true,
+          },
         },
-      });
+        file,
+      );
     } else {
-      return this.process('png', {
-        input_path: file.path,
-        process_options: {
-          ...PNG_COMPRESSION_LEVEL_PRESET[this.options.compressionLevel],
-          force: true,
+      return this.process(
+        'png',
+        {
+          input_path: file.path,
+          process_options: {
+            ...PNG_COMPRESSION_LEVEL_PRESET[this.levelOf(file)],
+            force: true,
+          },
         },
-      });
+        file,
+      );
     }
   };
 
   webp = async (file: FileInfo) => {
-    return this.process('webp', {
-      input_path: file.path,
-      process_options: {
-        ...WEBP_COMPRESSION_LEVEL_PRESET[this.options.compressionLevel],
-        force: true,
-        lossless: this.options.compressionType === CompressionType.Lossless,
+    return this.process(
+      'webp',
+      {
+        input_path: file.path,
+        process_options: {
+          ...WEBP_COMPRESSION_LEVEL_PRESET[this.levelOf(file)],
+          force: true,
+          lossless: this.typeOf(file) === CompressionType.Lossless,
+        },
       },
-    });
+      file,
+    );
   };
 
   avif = async (file: FileInfo) => {
-    return this.process('avif', {
-      input_path: file.path,
-      process_options: {
-        ...AVIF_COMPRESSION_LEVEL_PRESET[this.options.compressionLevel],
-        lossless: this.options.compressionType === CompressionType.Lossless,
+    return this.process(
+      'avif',
+      {
+        input_path: file.path,
+        process_options: {
+          ...AVIF_COMPRESSION_LEVEL_PRESET[this.levelOf(file)],
+          lossless: this.typeOf(file) === CompressionType.Lossless,
+        },
       },
-    });
+      file,
+    );
   };
 
   svg = async (file: FileInfo) => {
-    return this.process('svg', {
-      input_path: file.path,
-    });
+    return this.process(
+      'svg',
+      {
+        input_path: file.path,
+      },
+      file,
+    );
   };
 
   tiff = async (file: FileInfo) => {
-    return this.process('tiff', {
-      input_path: file.path,
-      process_options: {
-        ...TIFF_COMPRESSION_LEVEL_PRESET[this.options.compressionLevel],
-        force: true,
-        compression:
-          this.options.compressionType === CompressionType.Lossless
-            ? ICompressor.TiffCompressionEnum.Deflate
-            : ICompressor.TiffCompressionEnum.Jpeg,
+    return this.process(
+      'tiff',
+      {
+        input_path: file.path,
+        process_options: {
+          ...TIFF_COMPRESSION_LEVEL_PRESET[this.levelOf(file)],
+          force: true,
+          compression:
+            this.typeOf(file) === CompressionType.Lossless
+              ? ICompressor.TiffCompressionEnum.Deflate
+              : ICompressor.TiffCompressionEnum.Jpeg,
+        },
       },
-    });
+      file,
+    );
   };
 
   gif = async (file: FileInfo) => {
-    return this.process('gif', {
-      input_path: file.path,
-      process_options: {
-        ...GIF_COMPRESSION_LEVEL_PRESET[this.options.compressionLevel],
-        force: true,
+    return this.process(
+      'gif',
+      {
+        input_path: file.path,
+        process_options: {
+          ...GIF_COMPRESSION_LEVEL_PRESET[this.levelOf(file)],
+          force: true,
+        },
       },
-    });
+      file,
+    );
   };
 
   tinify = async (file: FileInfo) => {
     if (!VALID_TINYPNG_IMAGE_EXTS.includes(file.ext)) {
       return Promise.reject(t('page.compression.tinify.error.unsupported_file_type'));
     }
-    return this.process('tinify', {
-      input_path: file.path,
-      process_options: {
-        api_key: draw(this.options.tinifyApiKeys),
-        mime_type: file.mimeType,
+    return this.process(
+      'tinify',
+      {
+        input_path: file.path,
+        process_options: {
+          api_key: draw(this.options.tinifyApiKeys),
+          mime_type: file.mimeType,
+        },
       },
-    });
+      file,
+    );
   };
 }

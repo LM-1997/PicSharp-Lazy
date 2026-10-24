@@ -42,9 +42,11 @@ pub struct VideoSettings {
     pub bitrate_kbps: u64,
     pub framerate: f64, // 0 keeps the source framerate
     pub resolution: String, // source | 1080p | 720p | 480p
+    pub rotation: String,   // 0 | 90 | 180 | 270
+    pub aspect: String,     // source | 16:9 | 9:16 | 1:1 | 4:3 | 3:4
     pub audio: String,      // auto | aac192 | aac128 | mute
     pub speed: String,      // slow | medium | fast
-    pub custom_args: String, // extra ffmpeg args, appended verbatim
+    pub custom_args: String, // when set, replaces every generated argument
 }
 
 impl Default for VideoSettings {
@@ -57,6 +59,8 @@ impl Default for VideoSettings {
             bitrate_kbps: 2000,
             framerate: 0.0,
             resolution: "source".into(),
+            rotation: "0".into(),
+            aspect: "source".into(),
             audio: "auto".into(),
             speed: "medium".into(),
             custom_args: String::new(),
@@ -181,19 +185,40 @@ impl VideoSettings {
         args
     }
 
-    /// Scale filter (caps the shorter edge, never upscales, keeps even
-    /// dimensions) or the odd-dimension pad when keeping the source size.
+    /// Filter chain: rotation, center crop to the target aspect ratio, then a
+    /// scale that caps the shorter edge (never upscales, keeps even
+    /// dimensions). Falls back to the odd-dimension pad when nothing applies.
     pub fn filter_args(&self, info: &MediaInfo) -> Vec<String> {
+        let mut filters: Vec<String> = Vec::new();
+        match self.rotation.as_str() {
+            "90" => filters.push("transpose=1".into()),
+            "180" => filters.push("transpose=1,transpose=1".into()),
+            "270" => filters.push("transpose=2".into()),
+            _ => {}
+        }
+        if let Some((ratio, inverse)) = aspect_fraction(&self.aspect) {
+            // Center crop to the requested aspect ratio (width/height).
+            filters.push(format!(
+                "crop=min(iw\\,ih*{a}):min(iw*{inv}\\,ih)",
+                a = ratio,
+                inv = inverse
+            ));
+        }
         if let Some(target) = self.resolution_target() {
             let expression = format!(
                 "scale=trunc(min(1\\,{t}/min(iw\\,ih))*iw/2)*2:trunc(min(1\\,{t}/min(iw\\,ih))*ih/2)*2",
                 t = target
             );
-            strings(&["-vf", &expression])
-        } else if info.width % 2 != 0 || info.height % 2 != 0 {
-            strings(&["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"])
+            filters.push(expression);
+        }
+        if filters.is_empty() {
+            if info.width % 2 != 0 || info.height % 2 != 0 {
+                strings(&["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"])
+            } else {
+                Vec::new()
+            }
         } else {
-            Vec::new()
+            strings(&["-vf", &filters.join(",")])
         }
     }
 
@@ -241,6 +266,18 @@ impl VideoSettings {
     /// User-provided extra arguments, appended verbatim before the output.
     pub fn custom_args(&self) -> Vec<String> {
         split_args(&self.custom_args)
+    }
+}
+
+/// (ratio, inverse) as ffmpeg expression fractions for a named aspect.
+fn aspect_fraction(aspect: &str) -> Option<(&'static str, &'static str)> {
+    match aspect {
+        "16:9" => Some(("16/9", "9/16")),
+        "9:16" => Some(("9/16", "16/9")),
+        "1:1" => Some(("1", "1")),
+        "4:3" => Some(("4/3", "3/4")),
+        "3:4" => Some(("3/4", "4/3")),
+        _ => None,
     }
 }
 
@@ -530,7 +567,9 @@ pub fn encode_args(input: &Path, temp: &Path, info: &MediaInfo, preset: Preset) 
 }
 
 /// Assembles the ffmpeg command from the full user-controlled settings.
-/// Custom arguments are appended last so they can override earlier flags.
+/// When custom args are set they REPLACE every generated argument (maps,
+/// encoder, filters, audio, muxer) — only the input, progress reporting and
+/// output path stay managed.
 pub fn encode_args_with_settings(
     input: &Path,
     temp: &Path,
@@ -550,23 +589,26 @@ pub fn encode_args_with_settings(
         "-i",
     ]);
     args.push(input.to_string_lossy().into_owned());
-    args.extend(strings(&[
-        "-map",
-        &format!("0:{}", info.video_index),
-        "-map",
-        "0:a?",
-        "-map_metadata",
-        "-1",
-        "-map_chapters",
-        "-1",
-        "-sn",
-        "-dn",
-    ]));
-    args.extend(settings.encoder_args(info));
-    args.extend(settings.filter_args(info));
-    args.extend(settings.audio_args(info));
-    args.extend(settings.muxer_args());
-    args.extend(settings.custom_args());
+    if settings.custom_args.trim().is_empty() {
+        args.extend(strings(&[
+            "-map",
+            &format!("0:{}", info.video_index),
+            "-map",
+            "0:a?",
+            "-map_metadata",
+            "-1",
+            "-map_chapters",
+            "-1",
+            "-sn",
+            "-dn",
+        ]));
+        args.extend(settings.encoder_args(info));
+        args.extend(settings.filter_args(info));
+        args.extend(settings.audio_args(info));
+        args.extend(settings.muxer_args());
+    } else {
+        args.extend(settings.custom_args());
+    }
     args.extend(strings(&["-progress", "pipe:1", "-nostats"]));
     args.push(temp.to_string_lossy().into_owned());
     args
@@ -670,7 +712,8 @@ impl Engine {
                 "此视频是 HDR。当前仅处理 SDR，请先导出 SDR 版本，以避免亮度或颜色失真。".into(),
             );
         }
-        if settings.codec == "av1" && info.width.min(info.height) < 64 {
+        let custom = !settings.custom_args.trim().is_empty();
+        if !custom && settings.codec == "av1" && info.width.min(info.height) < 64 {
             return Err("AV1 不支持此视频的小尺寸，请把编码切换为 H.264 后重试。".into());
         }
         settings.validate()?;
@@ -722,15 +765,18 @@ impl Engine {
         }
         let output_info = self.inspect(&temp.0, cancel).await?;
         let bytes = std::fs::metadata(&temp.0).map_err(|e| e.to_string())?.len();
-        // Muting audio intentionally drops every audio stream.
+        // Muting audio intentionally drops every audio stream; custom
+        // commands may trim or drop streams, so only sanity-check size.
         let expected_audio_streams = if settings.audio == "mute" {
             0
         } else {
             info.audio.len()
         };
         if bytes == 0
-            || (output_info.duration - info.duration).abs() >= 1.0_f64.max(info.duration * 0.01)
-            || output_info.audio.len() != expected_audio_streams
+            || (!custom
+                && ((output_info.duration - info.duration).abs()
+                    >= 1.0_f64.max(info.duration * 0.01)
+                    || output_info.audio.len() != expected_audio_streams))
         {
             return Err("输出完整性检查未通过，未保存成品；原视频未改动。".into());
         }

@@ -110,6 +110,37 @@ export async function compressVideo(file: FileInfo): Promise<ICompressor.ResultI
   const { eventEmitter } = useCompressionStore.getState();
   const state = useSettingsStore.getState();
   const { video_preset, video_output_folder } = state;
+  // Per-file settings fully replace the batch settings when present.
+  const custom = file.videoSettings;
+  const settings = custom
+    ? {
+        container: custom.container ?? state.video_container,
+        codec: custom.codec ?? state.video_codec,
+        quality_mode: custom.quality_mode ?? state.video_quality_mode,
+        crf: custom.crf ?? state.video_crf,
+        bitrate_kbps: custom.bitrate_kbps ?? state.video_bitrate_kbps,
+        framerate: custom.framerate ?? state.video_framerate,
+        resolution: custom.resolution ?? state.video_resolution,
+        rotation: custom.rotation ?? state.video_rotation,
+        aspect: custom.aspect ?? state.video_aspect,
+        audio: custom.audio ?? state.video_audio,
+        speed: custom.speed ?? state.video_speed,
+        custom_args: custom.custom_args ?? state.video_custom_args,
+      }
+    : {
+        container: state.video_container,
+        codec: state.video_codec,
+        quality_mode: state.video_quality_mode,
+        crf: state.video_crf,
+        bitrate_kbps: state.video_bitrate_kbps,
+        framerate: state.video_framerate,
+        resolution: state.video_resolution,
+        rotation: state.video_rotation,
+        aspect: state.video_aspect,
+        audio: state.video_audio,
+        speed: state.video_speed,
+        custom_args: state.video_custom_args,
+      };
   activeRequests.set(file.path, file);
   cancellationRequests.delete(file.path);
   file.status = ICompressor.Status.Processing;
@@ -127,18 +158,7 @@ export async function compressVideo(file: FileInfo): Promise<ICompressor.ResultI
     const output = await invoke<VideoOutput>('ipc_compress_video', {
       path: file.path,
       preset: video_preset,
-      settings: {
-        container: state.video_container,
-        codec: state.video_codec,
-        quality_mode: state.video_quality_mode,
-        crf: state.video_crf,
-        bitrate_kbps: state.video_bitrate_kbps,
-        framerate: state.video_framerate,
-        resolution: state.video_resolution,
-        audio: state.video_audio,
-        speed: state.video_speed,
-        custom_args: state.video_custom_args,
-      },
+      settings,
       directory: video_output_folder || null,
       watchVersion: file.watchVersion || null,
     });
@@ -267,11 +287,19 @@ export function buildVideoCommandPreview(settings: {
   bitrate_kbps: number;
   framerate: number;
   resolution: string;
+  rotation?: string;
+  aspect?: string;
   audio: string;
   speed: string;
   custom_args: string;
 }): string {
   const parts: string[] = ['ffmpeg', '-i', '输入视频'];
+  if (settings.custom_args.trim()) {
+    // Custom args replace every generated argument.
+    parts.push(...settings.custom_args.trim().split(/\s+/));
+    parts.push(`输出视频.${settings.container || 'mp4'}`);
+    return parts.join(' ');
+  }
   const speed = settings.speed === 'slow' ? 0 : settings.speed === 'fast' ? 2 : 1;
   const bitrate = `${settings.bitrate_kbps}k`;
   switch (settings.codec) {
@@ -296,14 +324,29 @@ export function buildVideoCommandPreview(settings: {
       parts.push('-pix_fmt', 'yuv420p10le', '-svtav1-params', 'lp=3');
       break;
   }
+  const filters: string[] = [];
+  if (settings.rotation === '90') filters.push('transpose=1');
+  else if (settings.rotation === '180') filters.push('transpose=1,transpose=1');
+  else if (settings.rotation === '270') filters.push('transpose=2');
+  const fractions: Record<string, [string, string]> = {
+    '16:9': ['16/9', '9/16'],
+    '9:16': ['9/16', '16/9'],
+    '1:1': ['1', '1'],
+    '4:3': ['4/3', '3/4'],
+    '3:4': ['3/4', '4/3'],
+  };
+  if (fractions[settings.aspect || '']) {
+    const [a, inv] = fractions[settings.aspect];
+    filters.push(`crop=min(iw\,ih*${a}):min(iw*${inv}\,ih)`);
+  }
   const targets: Record<string, number> = { '1080p': 1080, '720p': 720, '480p': 480 };
   if (targets[settings.resolution]) {
     const target = targets[settings.resolution];
-    parts.push(
-      '-vf',
+    filters.push(
       `scale=trunc(min(1\,${target}/min(iw\,ih))*iw/2)*2:trunc(min(1\,${target}/min(iw\,ih))*ih/2)*2`,
     );
   }
+  if (filters.length) parts.push('-vf', filters.join(','));
   if (settings.audio === 'mute') {
     parts.push('-an');
   } else {

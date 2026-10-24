@@ -40,6 +40,8 @@
   "video_bitrate_kbps": 2000,
   "video_framerate": 0,
   "video_resolution": "source",
+  "video_rotation": "0",
+  "video_aspect": "source",
   "video_audio": "auto",
   "video_speed": "medium",
   "video_custom_args": "",

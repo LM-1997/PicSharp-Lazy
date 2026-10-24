@@ -52,6 +52,22 @@ export enum VideoResolution {
   P480 = '480p',
 }
 
+export enum VideoRotation {
+  R0 = '0',
+  R90 = '90',
+  R180 = '180',
+  R270 = '270',
+}
+
+export enum VideoAspect {
+  Source = 'source',
+  Landscape = '16:9',
+  Portrait = '9:16',
+  Square = '1:1',
+  Classic = '4:3',
+  PortraitClassic = '3:4',
+}
+
 export enum VideoAudio {
   Auto = 'auto',
   Aac192 = 'aac192',
@@ -73,6 +89,8 @@ export interface VideoEncodeSettings {
   bitrate_kbps: number;
   framerate: number;
   resolution: VideoResolution;
+  rotation: VideoRotation;
+  aspect: VideoAspect;
   audio: VideoAudio;
   speed: VideoSpeed;
   custom_args: string;
@@ -104,6 +122,8 @@ export enum SettingsKey {
   VideoBitrateKbps = 'video_bitrate_kbps',
   VideoFramerate = 'video_framerate',
   VideoResolution = 'video_resolution',
+  VideoRotation = 'video_rotation',
+  VideoAspect = 'video_aspect',
   VideoAudio = 'video_audio',
   VideoSpeed = 'video_speed',
   VideoCustomArgs = 'video_custom_args',

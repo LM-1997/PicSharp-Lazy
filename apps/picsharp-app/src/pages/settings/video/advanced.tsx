@@ -8,6 +8,8 @@ import {
   VideoCodec,
   VideoQualityMode,
   VideoResolution,
+  VideoRotation,
+  VideoAspect,
   VideoAudio,
   VideoSpeed,
 } from '@/constants';
@@ -40,6 +42,175 @@ interface PlatformPreset {
   };
 }
 
+/** Platform quick-fill bundles; labels resolve via i18n by value. */
+export const VIDEO_PLATFORM_PRESETS = [
+  {
+    value: 'douyin',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Crf,
+      crf: 23,
+      bitrate_kbps: 4000,
+      framerate: 30,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac128,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'xhs',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Crf,
+      crf: 25,
+      bitrate_kbps: 3000,
+      framerate: 30,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac128,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'bili',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Crf,
+      crf: 23,
+      bitrate_kbps: 5000,
+      framerate: 30,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac192,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'wechat',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Bitrate,
+      crf: 28,
+      bitrate_kbps: 1000,
+      framerate: 30,
+      resolution: VideoResolution.P720,
+      audio: VideoAudio.Aac128,
+      speed: VideoSpeed.Fast,
+    },
+  },
+  {
+    value: 'kuaishou',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Bitrate,
+      crf: 23,
+      bitrate_kbps: 4000,
+      framerate: 30,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac128,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'weibo',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Bitrate,
+      crf: 25,
+      bitrate_kbps: 2000,
+      framerate: 30,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac128,
+      speed: VideoSpeed.Fast,
+    },
+  },
+  {
+    value: 'xigua',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Bitrate,
+      crf: 23,
+      bitrate_kbps: 3000,
+      framerate: 30,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac192,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'youtube',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Bitrate,
+      crf: 20,
+      bitrate_kbps: 8000,
+      framerate: 0,
+      resolution: VideoResolution.P1080,
+      audio: VideoAudio.Aac192,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'compact',
+    legacyPreset: 'compact',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.Av1,
+      quality_mode: VideoQualityMode.Crf,
+      crf: 47,
+      bitrate_kbps: 2000,
+      framerate: 0,
+      resolution: VideoResolution.Source,
+      audio: VideoAudio.Auto,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'balanced',
+    legacyPreset: 'balanced',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.Av1,
+      quality_mode: VideoQualityMode.Crf,
+      crf: 35,
+      bitrate_kbps: 2000,
+      framerate: 0,
+      resolution: VideoResolution.Source,
+      audio: VideoAudio.Auto,
+      speed: VideoSpeed.Medium,
+    },
+  },
+  {
+    value: 'compatible',
+    legacyPreset: 'compatible',
+    settings: {
+      container: VideoContainer.Mp4,
+      codec: VideoCodec.H264,
+      quality_mode: VideoQualityMode.Crf,
+      crf: 28,
+      bitrate_kbps: 2000,
+      framerate: 0,
+      resolution: VideoResolution.Source,
+      audio: VideoAudio.Auto,
+      speed: VideoSpeed.Slow,
+    },
+  },
+] as const;
+
 const PRESET_SETTING_KEYS: Record<string, SettingsKey> = {
   container: SettingsKey.VideoContainer,
   codec: SettingsKey.VideoCodec,
@@ -48,12 +219,15 @@ const PRESET_SETTING_KEYS: Record<string, SettingsKey> = {
   bitrate_kbps: SettingsKey.VideoBitrateKbps,
   framerate: SettingsKey.VideoFramerate,
   resolution: SettingsKey.VideoResolution,
+  rotation: SettingsKey.VideoRotation,
+  aspect: SettingsKey.VideoAspect,
   audio: SettingsKey.VideoAudio,
   speed: SettingsKey.VideoSpeed,
 };
 
 function Platform() {
   const t = useI18n();
+  const presets = VIDEO_PLATFORM_PRESETS;
   const { set, ...state } = useSettingsStore(
     useSelector([
       'set',
@@ -64,118 +238,13 @@ function Platform() {
       SettingsKey.VideoBitrateKbps,
       SettingsKey.VideoFramerate,
       SettingsKey.VideoResolution,
+      SettingsKey.VideoRotation,
+      SettingsKey.VideoAspect,
       SettingsKey.VideoAudio,
       SettingsKey.VideoSpeed,
     ]),
   );
 
-  const presets = [
-    {
-      value: 'douyin',
-      legacyPreset: 'compatible',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.H264,
-        quality_mode: VideoQualityMode.Crf,
-        crf: 23,
-        bitrate_kbps: 4000,
-        framerate: 30,
-        resolution: VideoResolution.P1080,
-        audio: VideoAudio.Aac128,
-        speed: VideoSpeed.Medium,
-      },
-    },
-    {
-      value: 'xhs',
-      legacyPreset: 'compatible',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.H264,
-        quality_mode: VideoQualityMode.Crf,
-        crf: 25,
-        bitrate_kbps: 3000,
-        framerate: 30,
-        resolution: VideoResolution.P1080,
-        audio: VideoAudio.Aac128,
-        speed: VideoSpeed.Medium,
-      },
-    },
-    {
-      value: 'bili',
-      legacyPreset: 'compatible',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.H264,
-        quality_mode: VideoQualityMode.Crf,
-        crf: 23,
-        bitrate_kbps: 5000,
-        framerate: 30,
-        resolution: VideoResolution.P1080,
-        audio: VideoAudio.Aac192,
-        speed: VideoSpeed.Medium,
-      },
-    },
-    {
-      value: 'wechat',
-      legacyPreset: 'compatible',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.H264,
-        quality_mode: VideoQualityMode.Bitrate,
-        crf: 28,
-        bitrate_kbps: 1000,
-        framerate: 30,
-        resolution: VideoResolution.P720,
-        audio: VideoAudio.Aac128,
-        speed: VideoSpeed.Fast,
-      },
-    },
-    {
-      value: 'compact',
-      legacyPreset: 'compact',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.Av1,
-        quality_mode: VideoQualityMode.Crf,
-        crf: 47,
-        bitrate_kbps: 2000,
-        framerate: 0,
-        resolution: VideoResolution.Source,
-        audio: VideoAudio.Auto,
-        speed: VideoSpeed.Medium,
-      },
-    },
-    {
-      value: 'balanced',
-      legacyPreset: 'balanced',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.Av1,
-        quality_mode: VideoQualityMode.Crf,
-        crf: 35,
-        bitrate_kbps: 2000,
-        framerate: 0,
-        resolution: VideoResolution.Source,
-        audio: VideoAudio.Auto,
-        speed: VideoSpeed.Medium,
-      },
-    },
-    {
-      value: 'compatible',
-      legacyPreset: 'compatible',
-      settings: {
-        container: VideoContainer.Mp4,
-        codec: VideoCodec.H264,
-        quality_mode: VideoQualityMode.Crf,
-        crf: 28,
-        bitrate_kbps: 2000,
-        framerate: 0,
-        resolution: VideoResolution.Source,
-        audio: VideoAudio.Auto,
-        speed: VideoSpeed.Slow,
-      },
-    },
-  ] as const;
 
   const matched = presets.find((preset) =>
     (Object.keys(PRESET_SETTING_KEYS) as string[]).every(
@@ -194,6 +263,8 @@ function Platform() {
     await set(SettingsKey.VideoBitrateKbps, preset.settings.bitrate_kbps);
     await set(SettingsKey.VideoFramerate, preset.settings.framerate);
     await set(SettingsKey.VideoResolution, preset.settings.resolution);
+    await set(SettingsKey.VideoRotation, VideoRotation.R0);
+    await set(SettingsKey.VideoAspect, VideoAspect.Source);
     await set(SettingsKey.VideoAudio, preset.settings.audio);
     await set(SettingsKey.VideoSpeed, preset.settings.speed);
   };
@@ -449,6 +520,82 @@ function Resolution() {
   );
 }
 
+function Rotation() {
+  const t = useI18n();
+  const { video_rotation: value, set } = useSettingsStore(
+    useSelector([SettingsKey.VideoRotation, 'set']),
+  );
+  const options = [
+    { value: VideoRotation.R0, label: t('video.settings.rotation.option.0') },
+    { value: VideoRotation.R90, label: t('video.settings.rotation.option.90') },
+    { value: VideoRotation.R180, label: t('video.settings.rotation.option.180') },
+    { value: VideoRotation.R270, label: t('video.settings.rotation.option.270') },
+  ];
+  return (
+    <SettingItem
+      title={t('video.settings.rotation.title')}
+      description={t('video.settings.rotation.description')}
+    >
+      <Select
+        value={value}
+        onValueChange={(value: VideoRotation) => set(SettingsKey.VideoRotation, value)}
+      >
+        <SelectTrigger className='w-[160px]'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </SettingItem>
+  );
+}
+
+function Aspect() {
+  const t = useI18n();
+  const { video_aspect: value, set } = useSettingsStore(
+    useSelector([SettingsKey.VideoAspect, 'set']),
+  );
+  const options = [
+    { value: VideoAspect.Source, label: t('video.settings.aspect.option.source') },
+    { value: VideoAspect.Landscape, label: t('video.settings.aspect.option.16:9') },
+    { value: VideoAspect.Portrait, label: t('video.settings.aspect.option.9:16') },
+    { value: VideoAspect.Square, label: t('video.settings.aspect.option.1:1') },
+    { value: VideoAspect.Classic, label: t('video.settings.aspect.option.4:3') },
+    { value: VideoAspect.PortraitClassic, label: t('video.settings.aspect.option.3:4') },
+  ];
+  return (
+    <SettingItem
+      title={t('video.settings.aspect.title')}
+      description={t('video.settings.aspect.description')}
+    >
+      <Select
+        value={value}
+        onValueChange={(value: VideoAspect) => set(SettingsKey.VideoAspect, value)}
+      >
+        <SelectTrigger className='w-[160px]'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </SettingItem>
+  );
+}
+
 function Audio() {
   const t = useI18n();
   const { video_audio: value, set } = useSettingsStore(
@@ -553,6 +700,8 @@ function CommandPreview() {
       SettingsKey.VideoBitrateKbps,
       SettingsKey.VideoFramerate,
       SettingsKey.VideoResolution,
+      SettingsKey.VideoRotation,
+      SettingsKey.VideoAspect,
       SettingsKey.VideoAudio,
       SettingsKey.VideoSpeed,
       SettingsKey.VideoCustomArgs,
@@ -566,6 +715,8 @@ function CommandPreview() {
     bitrate_kbps: state.video_bitrate_kbps,
     framerate: state.video_framerate,
     resolution: state.video_resolution,
+    rotation: state.video_rotation,
+    aspect: state.video_aspect,
     audio: state.video_audio,
     speed: state.video_speed,
     custom_args: state.video_custom_args,
@@ -591,6 +742,8 @@ function VideoAdvancedSettings() {
       <Quality />
       <Framerate />
       <Resolution />
+      <Rotation />
+      <Aspect />
       <Audio />
       <Speed />
       <CustomArgs />

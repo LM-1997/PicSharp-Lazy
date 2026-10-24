@@ -11,6 +11,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useI18n } from '@/i18n';
 import Mode from '@/pages/settings/compression/mode';
 import Type from '@/pages/settings/compression/type';
@@ -46,28 +47,40 @@ function ToolbarSettings() {
           <SheetTitle>{t('compress_settings')}</SheetTitle>
           <SheetDescription>{t('compress_settings.description')}</SheetDescription>
         </SheetHeader>
-        <div className='flex-1 space-y-4 overflow-y-auto px-3 py-4'>
-          <Card>
-            <Mode />
-            <Type />
-            <Level />
-            <Metadata />
-          </Card>
-          <Card>
-            <Output />
-            <Threshold />
-          </Card>
-          <Card>
-            <Convert />
-          </Card>
-          <Card>
-            <Resize />
-          </Card>
-          <Card>
-            <Watermark />
-          </Card>
-          <VideoAdvancedSettings />
-        </div>
+        <Tabs defaultValue='image' className='flex min-h-0 flex-1 flex-col'>
+          <TabsList className='mx-4 mt-3 grid grid-cols-2'>
+            <TabsTrigger value='image'>{t('compress_settings.image')}</TabsTrigger>
+            <TabsTrigger value='video'>{t('compress_settings.video')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value='image' className='mt-3 min-h-0 flex-1'>
+            <div className='h-full space-y-4 overflow-y-auto px-3 pb-4'>
+              <Card>
+                <Mode />
+                <Type />
+                <Level />
+                <Metadata />
+              </Card>
+              <Card>
+                <Output />
+                <Threshold />
+              </Card>
+              <Card>
+                <Convert />
+              </Card>
+              <Card>
+                <Resize />
+              </Card>
+              <Card>
+                <Watermark />
+              </Card>
+            </div>
+          </TabsContent>
+          <TabsContent value='video' className='mt-3 min-h-0 flex-1'>
+            <div className='h-full overflow-y-auto px-3 pb-4'>
+              <VideoAdvancedSettings />
+            </div>
+          </TabsContent>
+        </Tabs>
       </SheetContent>
     </Sheet>
   );
