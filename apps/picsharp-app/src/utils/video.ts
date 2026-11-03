@@ -337,7 +337,7 @@ export function buildVideoCommandPreview(settings: {
   };
   if (fractions[settings.aspect || '']) {
     const [a, inv] = fractions[settings.aspect];
-    filters.push(`crop=min(iw\,ih*${a}):min(iw*${inv}\,ih)`);
+    filters.push(`crop=min(iw\\,ih*${a}):min(iw*${inv}\\,ih)`);
   }
   const targets: Record<string, number> = { '1080p': 1080, '720p': 720, '480p': 480 };
   if (targets[settings.resolution]) {

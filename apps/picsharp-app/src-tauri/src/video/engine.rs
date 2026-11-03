@@ -106,7 +106,10 @@ impl VideoSettings {
         if !matches!(self.codec.as_str(), "h264" | "hevc" | "av1" | "vp9") {
             return Err("不支持的视频编码。".into());
         }
-        if self.output_extension() == "webm"
+        // Custom arguments replace the generated encoder entirely, so the
+        // container/codec combination no longer matters.
+        if self.custom_args.trim().is_empty()
+            && self.output_extension() == "webm"
             && matches!(self.codec.as_str(), "h264" | "hevc")
         {
             return Err(
@@ -206,12 +209,14 @@ impl VideoSettings {
                 inv = inverse
             ));
         }
+        let mut scaled = false;
         if let Some(target) = self.resolution_target() {
             let expression = format!(
                 "scale=trunc(min(1\\,{t}/min(iw\\,ih))*iw/2)*2:trunc(min(1\\,{t}/min(iw\\,ih))*ih/2)*2",
                 t = target
             );
             filters.push(expression);
+            scaled = true;
         }
         if filters.is_empty() {
             if info.width % 2 != 0 || info.height % 2 != 0 {
@@ -220,6 +225,12 @@ impl VideoSettings {
                 Vec::new()
             }
         } else {
+            // Rotation and crop can leave odd dimensions (yuv420p encoders
+            // require even); the scale filter already rounds to even, so only
+            // the unscaled chain needs the pad. It is a no-op on even sizes.
+            if !scaled {
+                filters.push("pad=ceil(iw/2)*2:ceil(ih/2)*2".into());
+            }
             strings(&["-vf", &filters.join(",")])
         }
     }

@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { useUpdate } from 'ahooks';
 import { useI18n } from '@/i18n';
 import useCompressionStore from '@/store/compression';
 import useSettingsStore from '@/store/settings';
@@ -77,11 +78,16 @@ function FileSettingsDialog({ open, onOpenChange, path }: FileSettingsDialogProp
   const file = fileMap.get(path);
   const isVideo = file?.mediaType === 'video';
   const hasOverride = isVideo ? !!file?.videoSettings : !!file?.customSettings;
+  // Settings are mutated in place on the store file object, which neither
+  // changes the fileMap reference nor this memoized component's props —
+  // bump a local counter so the controlled selects and preview refresh.
+  const update = useUpdate();
 
   const commit = () => {
     if (file) {
       eventEmitter.emit('update_file_item', file.path);
     }
+    update();
   };
 
   const setVideo = (key: string, value: unknown) => {
@@ -471,9 +477,9 @@ function ImageForm({ file, global, onChange, onReset }: FormProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => (
+              {([1, 2, 3, 4, 5] as const).map((value) => (
                 <SelectItem key={value} value={String(value)}>
-                  {value}
+                  {t(`settings.compression.level.option.${value}`)}
                 </SelectItem>
               ))}
             </SelectContent>
