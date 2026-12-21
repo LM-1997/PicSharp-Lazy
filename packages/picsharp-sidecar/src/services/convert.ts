@@ -11,7 +11,7 @@ export async function convert(
   alpha: string,
 ) {
   try {
-    const result = await imageOutputRecords().publish(outputPath, async (temporary) => {
+    const saved = await imageOutputRecords().publish(outputPath, async (temporary) => {
       switch (format) {
         case ConvertFormat.PNG:
           return stream.png().toFile(temporary);
@@ -24,12 +24,12 @@ export async function convert(
         default:
           throw new Error(`Unsupported convert format: ${format}`);
       }
-    });
+    }, undefined, false);
     return {
       success: true,
-      output_path: outputPath,
+      output_path: saved.path,
       format,
-      info: result,
+      info: saved.result,
     };
   } catch (error: any) {
     captureError(error);

@@ -12,7 +12,7 @@ import { writeFile, copyFile, readFile } from 'node:fs/promises';
 import { isValidArray, isWindows } from '../../utils';
 import { SaveMode, WatermarkType } from '../../constants';
 import { losslessCompressPng, PNGLosslessOptions } from '@napi-rs/image';
-import { processImage, applyImageTransformations, applyImageConversion } from './utils';
+import { processImage, applyImageTransformations, applyImageConversion, shouldSaveImage } from './utils';
 import { imageOutputRecords, assertWatchInput } from '../output-records';
 
 export async function processPngLossy(payload: {
@@ -54,7 +54,7 @@ export async function processPngLossless(payload: {
     }
     const transformer = sharp(input_path, { limitInputPixels: false });
     originalMetadata = await transformer.metadata();
-    const outputPath = await createOutputPath(input_path, {
+    let outputPath = await createOutputPath(input_path, {
       mode: options.save.mode,
       new_file_suffix: options.save.new_file_suffix,
       new_folder_path: options.save.new_folder_path,
@@ -85,19 +85,22 @@ export async function processPngLossless(payload: {
       );
       const compressedSize = optimizedImageBuffer.byteLength;
       const compressionRate = calCompressionRate(originalSize, compressedSize);
-      const availableCompressRate = compressionRate >= (options.limit_compress_rate || 0);
+      const availableCompressRate = shouldSaveImage(compressionRate, options);
       const originalEctypePath = await copyFileToTemp(input_path, options.temp_dir);
       if (availableCompressRate) {
-        await imageOutputRecords().publish(
+        const saved = await imageOutputRecords().publish(
           outputPath,
           (temporary) => writeFile(temporary, optimizedImageBuffer),
           input_path === outputPath ? options.watch_version : undefined,
+          input_path === outputPath,
         );
+        outputPath = saved.path;
       } else {
         if (input_path !== outputPath) {
-          await imageOutputRecords().publish(outputPath, (temporary) =>
-            copyFile(input_path, temporary),
+          const saved = await imageOutputRecords().publish(
+            outputPath, (temporary) => copyFile(input_path, temporary), undefined, false,
           );
+          outputPath = saved.path;
         }
       }
       return {
@@ -119,16 +122,19 @@ export async function processPngLossless(payload: {
       const availableCompressRate = compressionRate >= (options.limit_compress_rate || 0);
       const originalEctypePath = await copyFileToTemp(input_path, options.temp_dir);
       if (availableCompressRate) {
-        await imageOutputRecords().publish(
+        const saved = await imageOutputRecords().publish(
           outputPath,
           (temporary) => writeFile(temporary, optimizedImageBuffer),
           input_path === outputPath ? options.watch_version : undefined,
+          input_path === outputPath,
         );
+        outputPath = saved.path;
       } else {
         if (input_path !== outputPath) {
-          await imageOutputRecords().publish(outputPath, (temporary) =>
-            copyFile(input_path, temporary),
+          const saved = await imageOutputRecords().publish(
+            outputPath, (temporary) => copyFile(input_path, temporary), undefined, false,
           );
+          outputPath = saved.path;
         }
       }
       const convert_results: any[] = await applyImageConversion(

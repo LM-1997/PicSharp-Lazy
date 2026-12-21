@@ -1,0 +1,17 @@
+export const IMAGE_PLATFORM_PRESETS = [
+  { value: 'xhs_note', width: 1080, height: 1440 },
+  { value: 'xhs_square', width: 1080, height: 1080 },
+  { value: 'xhs_long', width: 1080, height: 1920 },
+  { value: 'douyin_cover', width: 1080, height: 1920 },
+  { value: 'wechat_first', width: 900, height: 383 },
+  { value: 'wechat_second', width: 500, height: 500 },
+  { value: 'bili_cover', width: 1146, height: 717 },
+  { value: 'bili_ticket_portrait', width: 600, height: 800 },
+  { value: 'bili_ticket_landscape', width: 960, height: 540 },
+  { value: 'bili_ticket_square', width: 600, height: 600 },
+  { value: 'weibo', width: 1080, height: 810 },
+  { value: 'square', width: 1080, height: 1080 },
+  { value: 'widescreen', width: 1920, height: 1080 },
+  { value: 'four_three', width: 1440, height: 1080 },
+  { value: 'three_two', width: 1500, height: 1000 },
+] as const;

@@ -69,21 +69,32 @@ export const createOutputPath = async (
     new_file_suffix?: string;
     new_folder_path?: string;
   },
-) => {
+): Promise<string> => {
   switch (options.mode) {
     case 'overwrite':
       return inputPath;
     case 'save_as_new_file': {
       const fileExt = path.extname(inputPath);
       const filename = path.basename(inputPath, fileExt);
-      return path.join(path.dirname(inputPath), `${filename}${options.new_file_suffix}${fileExt}`);
+      const suffix = options.new_file_suffix?.trim() || '_min';
+      if (/[\\/]/.test(suffix)) throw new Error('The output suffix cannot contain a path separator');
+      return path.join(path.dirname(inputPath), `${filename}${suffix}${fileExt}`);
     }
     case 'save_to_new_folder': {
       if (!(await isDirectory(options.new_folder_path || ''))) {
         throw new Error(`Directory '${options.new_folder_path}' does not exist`);
       }
-      const filename = path.basename(inputPath);
-      return path.join(options.new_folder_path!, filename);
+      const [inputFolder, outputFolder] = await Promise.all([
+        fs.realpath(path.dirname(inputPath)),
+        fs.realpath(options.new_folder_path!),
+      ]);
+      if (path.relative(inputFolder, outputFolder) === '') {
+        return createOutputPath(inputPath, {
+          mode: 'save_as_new_file',
+          new_file_suffix: options.new_file_suffix,
+        });
+      }
+      return path.join(outputFolder, path.basename(inputPath));
     }
   }
 };

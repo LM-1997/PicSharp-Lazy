@@ -26,7 +26,7 @@ function ToolbarExit(props: { mode: 'classic' | 'watch' }) {
         .map((file) => cancelVideo(file.path)),
     );
     if (props.mode === 'classic') {
-      navigate('/compression/classic/guide');
+      useCompressionStore.getState().reset();
     } else {
       navigate('/compression/watch/guide');
     }

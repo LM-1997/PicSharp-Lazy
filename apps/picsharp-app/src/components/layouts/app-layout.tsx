@@ -1,6 +1,6 @@
 import ErrorBoundary from '../error-boundary';
-import { Outlet } from 'react-router';
-import { useEffect, useRef, useLayoutEffect, useContext, useState } from 'react';
+import { Outlet, useNavigate } from 'react-router';
+import { useEffect, useRef, useContext } from 'react';
 import { emit, UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { PageProgress, PageProgressRef } from '../fullscreen-progress';
@@ -9,10 +9,9 @@ import { parseOpenWithFiles } from '@/utils/launch';
 import useAppStore from '@/store/app';
 import useCompressionStore from '@/store/compression';
 import useSettingsStore from '@/store/settings';
-import { isValidArray, isProd, isLinux, isMac } from '@/utils';
+import { isValidArray, isProd, isMac } from '@/utils';
 import { parsePaths } from '@/utils/fs';
 import { VALID_MEDIA_EXTS, SettingsKey, CloseBehavior } from '@/constants';
-import { useNavigate } from '@/hooks/useNavigate';
 import { spawnWindow } from '@/utils/window';
 import { useI18n } from '@/i18n';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -28,7 +27,8 @@ import { PathTagsInput } from '../path-tags-input';
 import { TooltipProvider } from '../ui/tooltip';
 import { useTrafficLightStore } from '@/store/trafficLight';
 import { useReport } from '@/hooks/useReport';
-import CloseConfirmDialog, { CloseDialogAction } from '../close-confirm-dialog';
+import { initTray } from '@/utils/tray';
+import { sendTextNotification } from '@/utils/notification';
 
 if (isProd) {
   window.oncontextmenu = (e) => {
@@ -42,23 +42,6 @@ export default function AppLayout() {
   const t = useI18n();
   const { messageApi } = useContext(AppContext);
   const r = useReport();
-  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
-  const [closeDialogWorking, setCloseDialogWorking] = useState(false);
-
-  const handleCloseDialogChoose = async (action: CloseDialogAction, remember: boolean) => {
-    if (remember) {
-      await useSettingsStore.getState().set(
-        SettingsKey.CloseBehavior,
-        action === 'exit' ? CloseBehavior.Exit : CloseBehavior.Minimize,
-      );
-    }
-    if (action === 'exit') {
-      await invoke('ipc_exit_app');
-    } else {
-      await WebviewWindow.getCurrent().hide();
-    }
-  };
-
   useEffect(() => {
     let unlistenNsCompress: UnlistenFn | null = null;
     let unlistenNsWatchAndCompress: UnlistenFn | null = null;
@@ -68,22 +51,27 @@ export default function AppLayout() {
     async function process(mode: string, paths: string[]) {
       if (isValidArray(paths)) {
         progressRef.current?.show(true);
-        const { setWorking, setFiles, setWatchingFolder, reset } = useCompressionStore.getState();
-        reset();
-        if (mode === 'ns_compress') {
-          const fileInfos = await parsePaths(paths, VALID_MEDIA_EXTS);
-          setWorking(true);
-          setFiles(fileInfos);
-          navigate('/compression/classic/workspace');
-        } else if (mode === 'ns_watch_and_compress') {
-          await updateWatchHistory(paths[0]);
-          setWatchingFolder(paths[0]);
-          setWorking(true);
-          navigate('/compression/watch/workspace');
-        }
-        setTimeout(() => {
+        try {
+          if (mode === 'ns_compress') {
+            const fileInfos = await parsePaths(paths, VALID_MEDIA_EXTS);
+            if (!fileInfos.length) return;
+            const state = useCompressionStore.getState();
+            if (state.watchingFolder) state.reset();
+            state.appendFiles(fileInfos);
+            navigate('/compression/classic');
+          } else if (mode === 'ns_watch_and_compress') {
+            const state = useCompressionStore.getState();
+            await updateWatchHistory(paths[0]);
+            state.reset();
+            state.setWatchingFolder(paths[0]);
+            state.setWorking(true);
+            navigate('/compression/watch/workspace');
+          }
+        } catch (error) {
+          messageApi?.error(String(error));
+        } finally {
           progressRef.current?.done();
-        }, 100);
+        }
       }
     }
 
@@ -219,14 +207,26 @@ export default function AppLayout() {
         if (currentWindow.label !== 'main') return;
         const behavior =
           useSettingsStore.getState()[SettingsKey.CloseBehavior] || CloseBehavior.Ask;
-        if (behavior === CloseBehavior.Minimize) {
-          await currentWindow.hide();
-        } else if (behavior === CloseBehavior.Exit) {
+        const { inCompressing, watchingFolder, files } = useCompressionStore.getState();
+        const active =
+          inCompressing ||
+          Boolean(watchingFolder) ||
+          files.some((file) => ['submitting', 'pending', 'processing'].includes(file.videoPhase));
+        if (behavior === CloseBehavior.Exit || (behavior !== CloseBehavior.Minimize && !active)) {
           await invoke('ipc_exit_app');
-        } else {
-          setCloseDialogWorking(useCompressionStore.getState().working);
-          setCloseDialogOpen(true);
+          return;
         }
+        try {
+          await initTray();
+          if (window.__TRAY_INSTANCE) {
+            await currentWindow.hide();
+            if (active) sendTextNotification('PicSharp-Lazy Studio', t('export.running_in_tray'));
+            return;
+          }
+        } catch (error) {
+          console.error('Failed to open the system tray', error);
+        }
+        await currentWindow.minimize();
       });
     }
 
@@ -241,7 +241,7 @@ export default function AppLayout() {
         }, 10000);
       }
       if (isProd && useSettingsStore.getState()?.[SettingsKey.AutoCheckUpdate]) {
-        checkForUpdate();
+        checkForUpdate().catch((error) => console.warn('Update check failed', error));
       }
       handleNsInspect();
       handleMainCloseRequest();
@@ -310,12 +310,6 @@ export default function AppLayout() {
             <Outlet />
           </main>
         </div>
-        <CloseConfirmDialog
-          open={closeDialogOpen}
-          onOpenChange={setCloseDialogOpen}
-          onChoose={handleCloseDialogChoose}
-          working={closeDialogWorking}
-        />
       </div>
     </ErrorBoundary>
   );

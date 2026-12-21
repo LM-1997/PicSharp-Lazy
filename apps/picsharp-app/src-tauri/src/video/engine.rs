@@ -44,6 +44,7 @@ pub struct VideoSettings {
     pub resolution: String, // source | 1080p | 720p | 480p
     pub rotation: String,   // 0 | 90 | 180 | 270
     pub aspect: String,     // source | 16:9 | 9:16 | 1:1 | 4:3 | 3:4
+    pub crop_position: Option<[f64; 2]>,
     pub audio: String,      // auto | aac192 | aac128 | mute
     pub speed: String,      // slow | medium | fast
     pub custom_args: String, // when set, replaces every generated argument
@@ -61,6 +62,7 @@ impl Default for VideoSettings {
             resolution: "source".into(),
             rotation: "0".into(),
             aspect: "source".into(),
+            crop_position: None,
             audio: "auto".into(),
             speed: "medium".into(),
             custom_args: String::new(),
@@ -190,7 +192,7 @@ impl VideoSettings {
         args
     }
 
-    /// Filter chain: rotation, center crop to the target aspect ratio, then a
+    /// Filter chain: rotation, crop to the target aspect ratio, then a
     /// scale that caps the shorter edge (never upscales, keeps even
     /// dimensions). Falls back to the odd-dimension pad when nothing applies.
     pub fn filter_args(&self, info: &MediaInfo) -> Vec<String> {
@@ -202,12 +204,15 @@ impl VideoSettings {
             _ => {}
         }
         if let Some((ratio, inverse)) = aspect_fraction(&self.aspect) {
-            // Center crop to the requested aspect ratio (width/height).
-            filters.push(format!(
-                "crop=min(iw\\,ih*{a}):min(iw*{inv}\\,ih)",
-                a = ratio,
-                inv = inverse
-            ));
+            let mut crop = format!(
+                "crop=min(iw\\,ih*{ratio}):min(iw*{inverse}\\,ih)"
+            );
+            if let Some([x, y]) = self.crop_position {
+                let x = x.clamp(0.0, 1.0);
+                let y = y.clamp(0.0, 1.0);
+                crop.push_str(&format!(":(in_w-out_w)*{x}:(in_h-out_h)*{y}"));
+            }
+            filters.push(crop);
         }
         let mut scaled = false;
         if let Some(target) = self.resolution_target() {
@@ -794,15 +799,9 @@ impl Engine {
             return Err("输出完整性检查未通过，未保存成品；原视频未改动。".into());
         }
         check_cancel(cancel)?;
-        let path = publish(
-            &temp.0,
-            directory,
-            input
-                .file_stem()
-                .and_then(|n| n.to_str())
-                .unwrap_or("video"),
-            extension,
-        )?;
+        let source_name = input.file_stem().and_then(|name| name.to_str()).unwrap_or("video");
+        let spec_name = format!("{source_name}_{}x{}", output_info.width, output_info.height);
+        let path = publish(&temp.0, directory, &spec_name, extension)?;
         // Removing the staging hard link changes ctime; stamp only the final version.
         drop(temp);
         let stamp = Some(super::retention::stamp(&path)?);

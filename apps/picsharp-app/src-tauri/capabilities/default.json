@@ -33,6 +33,7 @@
     "fs:allow-appcache-read",
     "fs:allow-appcache-read-recursive",
     "fs:allow-lstat",
+    "fs:allow-stat",
     "fs:allow-document-read",
     "fs:allow-document-read-recursive",
     "log:default",

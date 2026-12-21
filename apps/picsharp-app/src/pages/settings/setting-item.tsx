@@ -23,18 +23,21 @@ function SettingItem({
   return (
     <CardHeader
       id={id}
-      className={cn('flex flex-row items-center justify-between gap-x-8', className)}
+      className={cn(
+        'flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2',
+        className,
+      )}
     >
-      <div className='grid gap-1'>
+      <div className='grid min-w-0 flex-[1_1_120px] gap-1'>
         <CardTitle className={cn('text-md font-medium', titleClassName)}>{title}</CardTitle>
         {description && (
-          <CardDescription className={cn('text-sm', descriptionClassName)}>
+          <CardDescription className={cn('break-words text-sm', descriptionClassName)}>
             {description}
           </CardDescription>
         )}
       </div>
-      <div className='flex items-center justify-end'>
-        <div className='flex min-w-[160px] justify-end'>{children}</div>
+      <div className='ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end'>
+        {children}
       </div>
     </CardHeader>
   );

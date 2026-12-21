@@ -123,6 +123,7 @@ export async function compressVideo(file: FileInfo): Promise<ICompressor.ResultI
         resolution: custom.resolution ?? state.video_resolution,
         rotation: custom.rotation ?? state.video_rotation,
         aspect: custom.aspect ?? state.video_aspect,
+        crop_position: custom.crop_position,
         audio: custom.audio ?? state.video_audio,
         speed: custom.speed ?? state.video_speed,
         custom_args: custom.custom_args ?? state.video_custom_args,
@@ -289,6 +290,7 @@ export function buildVideoCommandPreview(settings: {
   resolution: string;
   rotation?: string;
   aspect?: string;
+  crop_position?: [number, number];
   audio: string;
   speed: string;
   custom_args: string;
@@ -337,7 +339,11 @@ export function buildVideoCommandPreview(settings: {
   };
   if (fractions[settings.aspect || '']) {
     const [a, inv] = fractions[settings.aspect];
-    filters.push(`crop=min(iw\\,ih*${a}):min(iw*${inv}\\,ih)`);
+    const geometry = `crop=min(iw\\,ih*${a}):min(iw*${inv}\\,ih)`;
+    const position = settings.crop_position?.map((value) =>
+      Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5,
+    );
+    filters.push(position ? `${geometry}:(in_w-out_w)*${position[0]}:(in_h-out_h)*${position[1]}` : geometry);
   }
   const targets: Record<string, number> = { '1080p': 1080, '720p': 720, '480p': 480 };
   if (targets[settings.resolution]) {

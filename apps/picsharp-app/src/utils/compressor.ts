@@ -1,4 +1,5 @@
 import Scheduler from './scheduler';
+import { exportImageSpecs, imageSpecsFor } from './image-exports';
 import { compressVideo } from './video';
 import {
   CompressionMode,
@@ -620,6 +621,10 @@ export default class Compressor {
           return null;
         }
       });
+    const images = files.filter((file) => file.mediaType !== 'video');
+    const outputs = images.map((file) => ({ file, specs: imageSpecsFor(file) }));
+    const legacyTasks = this.createTasks(outputs.filter(({ specs }) => !specs.length).map(({ file }) => file));
+    const specTasks = outputs.filter(({ specs }) => specs.length).map(({ file, specs }) => () => exportImageSpecs(file, specs));
     const scheduler = new Scheduler({
       concurrency: this.options.concurrency,
     })
@@ -629,9 +634,9 @@ export default class Compressor {
       .addListener(Scheduler.Events.Rejected, (res) => {
         isFunction(onRejected) && onRejected(res);
       })
-      .setTasks(this.createTasks(files.filter((file) => file.mediaType !== 'video')));
-    const [images, videos] = await Promise.all([scheduler.run(), Promise.all(videoTasks)]);
-    return [...images, ...videos.filter(Boolean)];
+      .setTasks([...legacyTasks, ...specTasks]);
+    const [exportedImages, videos] = await Promise.all([scheduler.run(), Promise.all(videoTasks)]);
+    return [...exportedImages, ...videos.filter(Boolean)];
   };
 
   private process = async <T extends ICompressor.CompressType>(
@@ -666,6 +671,7 @@ export default class Compressor {
                 file?.customSettings?.resizeDimensions ?? this.options.resizeDimensions,
               resize_enable: file?.customSettings?.resizeEnable ?? this.options.resizeEnable,
               resize_fit: file?.customSettings?.resizeFit ?? this.options.resizeFit,
+              resize_crop_position: file?.customSettings?.cropPosition,
               keep_metadata: this.options.keepMetadata,
               watermark_type: this.options.watermarkType,
               watermark_position: this.options.watermarkPosition,

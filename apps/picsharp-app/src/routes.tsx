@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import AppLayout from './components/layouts/app-layout';
 import Compression from './pages/compression';
-import ClassicCompressionGuide from './pages/compression/classic-guide';
+import Specifications from './pages/specifications';
 import WatchCompressionGuide from './pages/compression/watch-guide';
 import CompressionClassic from './pages/compression/classic';
 import CompressionWatch from './pages/compression/watch';
@@ -53,12 +53,17 @@ export default function AppRoutes() {
               <Route path='/' element={<AppLayout />}>
                 <Route index element={<Navigate to='/compression' />} />
                 <Route path='compression' element={<Compression />}>
-                  <Route index element={<Navigate to='/compression/classic/guide' />} />
-                  <Route path='classic'>
-                    <Route index element={<Navigate to='/compression/classic/guide' />} />
-                    <Route path='guide' element={<ClassicCompressionGuide />} />
-                    <Route path='workspace' element={<CompressionClassic />} />
-                  </Route>
+                  <Route index element={<Navigate to='classic' replace />} />
+                  <Route path='classic' element={<CompressionClassic />} />
+                  <Route
+                    path='classic/guide'
+                    element={<Navigate to='/compression/classic' replace />}
+                  />
+                  <Route
+                    path='classic/workspace'
+                    element={<Navigate to='/compression/classic' replace />}
+                  />
+                  <Route path='platforms' element={<Specifications />} />
                   <Route path='watch'>
                     <Route index element={<Navigate to='/compression/watch/guide' />} />
                     <Route path='guide' element={<WatchCompressionGuide />} />

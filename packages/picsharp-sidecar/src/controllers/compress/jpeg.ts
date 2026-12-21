@@ -10,7 +10,7 @@ import {
   WatermarkPosition,
 } from '../../constants';
 import { getThreadPool } from '../../workers/thread-pool';
-import { payloadValidator } from '../utils';
+import { payloadValidator, resizeCropPosition } from '../utils';
 const app = new Hono();
 
 const OptionsSchema = z
@@ -32,6 +32,7 @@ const OptionsSchema = z
     resize_enable: z.boolean().optional().default(false),
     resize_dimensions: z.array(z.number()).optional().default([]),
     resize_fit: z.nativeEnum(ResizeFit).optional().default(ResizeFit.Cover),
+    resize_crop_position: resizeCropPosition,
     watermark_type: z.nativeEnum(WatermarkType).optional().default(WatermarkType.None),
     watermark_position: z
       .nativeEnum(WatermarkPosition)

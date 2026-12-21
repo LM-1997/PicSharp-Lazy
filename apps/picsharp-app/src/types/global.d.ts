@@ -34,6 +34,7 @@ declare global {
     resizeEnable?: boolean;
     resizeDimensions?: [number, number];
     resizeFit?: ResizeFit;
+    cropPosition?: [number, number];
     convertEnable?: boolean;
     convertTypes?: ConvertFormat[];
   }
@@ -49,6 +50,8 @@ declare global {
     videoSettings?: Partial<VideoEncodeSettings>;
     /** Per-file image compression overrides. */
     customSettings?: ImageFileCustomSettings;
+    imageExportSpecs?: import('../utils/image-exports').ImageExportSpec[];
+    imageExportResults?: import('../utils/image-exports').ImageExportResult[];
     id: string;
     name: string;
     path: string;

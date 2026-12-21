@@ -37,6 +37,7 @@ Entitlements*.plist
 # local confs
 tauri.*.conf.json
 !src-tauri/tauri.macos.local.conf.json
+!src-tauri/tauri.windows.local.conf.json
 
 # vercel
 .vercel

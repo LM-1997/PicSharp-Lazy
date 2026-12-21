@@ -39,22 +39,25 @@ export async function processSvg(payload: SvgTaskPayload) {
     const optimizedContent = optimize(originalContent, defaultSvgoConfigs);
     const compressRatio = calCompressionRate(originalSize, optimizedContent.data.length);
     const availableCompressRate = compressRatio >= (options.limit_compress_rate || 0);
-    const newOutputPath = await createOutputPath(input_path, {
+    let newOutputPath = await createOutputPath(input_path, {
       mode: options.save.mode,
       new_file_suffix: options.save.new_file_suffix,
       new_folder_path: options.save.new_folder_path,
     });
     const tempFilePath = await copyFileToTemp(input_path, options.temp_dir);
     if (availableCompressRate) {
-      await imageOutputRecords().publish(
+      const saved = await imageOutputRecords().publish(
         newOutputPath,
         (temporary) => writeFile(temporary, optimizedContent.data, 'utf-8'),
         input_path === newOutputPath ? options.watch_version : undefined,
+        input_path === newOutputPath,
       );
+      newOutputPath = saved.path;
     } else if (input_path !== newOutputPath) {
-      await imageOutputRecords().publish(newOutputPath, (temporary) =>
-        copyFile(input_path, temporary),
+      const saved = await imageOutputRecords().publish(
+        newOutputPath, (temporary) => copyFile(input_path, temporary), undefined, false,
       );
+      newOutputPath = saved.path;
     }
     return {
       input_path,

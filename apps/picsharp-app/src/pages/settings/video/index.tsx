@@ -16,9 +16,6 @@ import Advanced from './advanced';
 
 export default function SettingsVideo() {
   const t = useI18n();
-  const { video_output_folder: folder, set } = useSettingsStore(
-    useSelector([SettingsKey.VideoOutputFolder, 'set']),
-  );
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
@@ -41,42 +38,7 @@ export default function SettingsVideo() {
   return (
     <Section>
       <Card>
-        <SettingItem title={t('video.output')}>
-          <div className='flex items-center gap-1'>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant='outline'
-                  className='max-w-[260px]'
-                  onClick={async () => {
-                    const path = await open({ directory: true, multiple: false });
-                    if (path) await set(SettingsKey.VideoOutputFolder, path);
-                  }}
-                >
-                  <Folder className='h-4 w-4 shrink-0' />
-                  <span className='truncate'>
-                    {folder
-                      ? folder.split(/[/\\]/).filter(Boolean).pop()
-                      : t('video.output.default')}
-                  </span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent className='max-w-sm break-all'>
-                {folder || t('video.output.protection')}
-              </TooltipContent>
-            </Tooltip>
-            {folder && (
-              <Button
-                variant='ghost'
-                size='icon'
-                aria-label={t('video.output.reset')}
-                onClick={() => set(SettingsKey.VideoOutputFolder, '')}
-              >
-                <X className='h-4 w-4' />
-              </Button>
-            )}
-          </div>
-        </SettingItem>
+        <VideoOutputFolder />
       </Card>
       <Advanced />
       <Card>
@@ -102,5 +64,48 @@ export default function SettingsVideo() {
         </SettingItem>
       </Card>
     </Section>
+  );
+}
+
+export function VideoOutputFolder() {
+  const t = useI18n();
+  const { video_output_folder: folder, set } = useSettingsStore(
+    useSelector([SettingsKey.VideoOutputFolder, 'set']),
+  );
+  return (
+    <SettingItem title={t('video.output')}>
+      <div className='flex items-center gap-1'>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant='outline'
+              className='max-w-[260px]'
+              onClick={async () => {
+                const path = await open({ directory: true, multiple: false });
+                if (path) await set(SettingsKey.VideoOutputFolder, path);
+              }}
+            >
+              <Folder className='h-4 w-4 shrink-0' />
+              <span className='truncate'>
+                {folder ? folder.split(/[/\\]/).filter(Boolean).pop() : t('video.output.default')}
+              </span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent className='max-w-sm break-all'>
+            {folder || t('video.output.protection')}
+          </TooltipContent>
+        </Tooltip>
+        {folder && (
+          <Button
+            variant='ghost'
+            size='icon'
+            aria-label={t('video.output.reset')}
+            onClick={() => set(SettingsKey.VideoOutputFolder, '')}
+          >
+            <X className='h-4 w-4' />
+          </Button>
+        )}
+      </div>
+    </SettingItem>
   );
 }

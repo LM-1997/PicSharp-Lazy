@@ -30,7 +30,7 @@
 				<key>NSMenuItem</key>
         <dict>
           <key>default</key>
-          <string>PicSharp • 图片压缩</string>
+          <string>PicSharp-Lazy Studio • 图片压缩</string>
         </dict>
 				<key>NSMessage</key>
 				<string>nsCompress</string>
@@ -60,7 +60,7 @@
 				<key>NSMenuItem</key>
         <dict>
           <key>default</key>
-          <string>PicSharp • 监控新增图片并压缩</string>
+          <string>PicSharp-Lazy Studio • 监控新增图片并压缩</string>
         </dict>
 				<key>NSMessage</key>
 				<string>nsWatchAndCompress</string>

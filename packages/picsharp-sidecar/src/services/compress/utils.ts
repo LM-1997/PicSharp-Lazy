@@ -2,7 +2,7 @@ import sharp, { Metadata, FormatEnum } from 'sharp';
 import { Dimensions } from '../resize';
 import { WatermarkType } from '../../constants';
 import { addTextWatermark, addImageWatermark } from '../watermark';
-import { resizeFromSharpStream } from '../resize';
+import { exactResizeTarget, resizeFromSharpStream } from '../resize';
 import { bulkConvert } from '../convert';
 import { isValidArray, isWindows, getFileSize, hashFile } from '../../utils';
 import path from 'node:path';
@@ -13,6 +13,13 @@ import { calCompressionRate } from '../../utils';
 import { imageOutputRecords, assertWatchInput } from '../output-records';
 
 type Format = keyof FormatEnum;
+
+export function shouldSaveImage(compressionRate: number, options: any) {
+  if (options.limit_compress_rate !== undefined) {
+    return compressionRate >= options.limit_compress_rate;
+  }
+  return compressionRate >= 0 || Boolean(exactResizeTarget(options));
+}
 
 export async function applyImageTransformations(
   stream: sharp.Sharp,
@@ -80,7 +87,7 @@ export async function saveImage(
   process_options: any,
 ) {
   // 获取输出路径
-  const outputPath = await createOutputPath(inputPath, {
+  let outputPath = await createOutputPath(inputPath, {
     mode: options.save.mode,
     new_file_suffix: options.save.new_file_suffix,
     new_folder_path: options.save.new_folder_path,
@@ -94,17 +101,21 @@ export async function saveImage(
       .toFormat(format, process_options)
       .toFile(outputTempPath);
     const compressionRate = calCompressionRate(originalSize, compressedSize);
-    const availableCompressRate = compressionRate >= (options.limit_compress_rate || 0);
+    const availableCompressRate = shouldSaveImage(compressionRate, options);
     if (availableCompressRate) {
-      await imageOutputRecords().commit(
+      outputPath = await imageOutputRecords().commit(
         outputPath,
         outputTempPath,
         inputPath === outputPath ? options.watch_version : undefined,
+        inputPath === outputPath,
       );
     } else if (inputPath !== outputPath) {
-      await imageOutputRecords().publish(outputPath, (temporary) => copyFile(inputPath, temporary));
+      const saved = await imageOutputRecords().publish(
+        outputPath, (temporary) => copyFile(inputPath, temporary), undefined, false,
+      );
+      outputPath = saved.path;
     }
-    return { availableCompressRate, originalEctypePath, compressedSize, compressionRate };
+    return { availableCompressRate, originalEctypePath, compressedSize, compressionRate, outputPath };
   } finally {
     await rm(outputTempPath, { force: true });
   }
@@ -142,18 +153,18 @@ export async function processImage(
     options.convert_types,
     options.convert_alpha,
   );
-  const { availableCompressRate, originalEctypePath, compressedSize, compressionRate } =
+  const { availableCompressRate, originalEctypePath, compressedSize, compressionRate, outputPath: savedPath } =
     await saveImage(transformer, input_path, format, originalSize, options, process_options);
 
   return {
     input_path,
     input_size: originalSize,
-    output_path: outputPath,
+    output_path: savedPath,
     output_size: availableCompressRate ? compressedSize : originalSize,
     compression_rate: availableCompressRate ? compressionRate : 0,
     original_temp_path: originalEctypePath,
     available_compress_rate: availableCompressRate,
-    hash: await hashFile(outputPath),
+    hash: await hashFile(savedPath),
     convert_results,
     original_metadata: originalMetadata,
   };

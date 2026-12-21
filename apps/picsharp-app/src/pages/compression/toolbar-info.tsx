@@ -37,7 +37,7 @@ const PopoverContent = () => {
   const compressRate = reducedSize > 0 ? correctFloat((reducedSize / originalSize) * 100, 1) : '0';
 
   return (
-    <div className='flex items-center'>
+    <div className='flex flex-wrap items-center justify-center gap-y-2'>
       <div className='flex flex-col items-center'>
         <div className='text-sm'>{t('compression.toolbar.info.total_images')}</div>
         <div className='text-lg font-bold'>{imageCount}</div>
@@ -74,7 +74,7 @@ export default memo(function ToolbarInfo() {
           <Info className='h-4 w-4' />
         </Button>
       </HoverCardTrigger>
-      <HoverCardContent className='w-[max-content] dark:bg-neutral-900'>
+      <HoverCardContent className='w-max max-w-[calc(100vw-32px)] dark:bg-neutral-900'>
         <PopoverContent />
       </HoverCardContent>
     </HoverCard>

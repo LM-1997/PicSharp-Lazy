@@ -62,6 +62,7 @@ interface SettingsState {
   [SettingsKey.CompressionOutputSaveAsFileSuffix]: string;
   [SettingsKey.CompressionOutputSaveToFolder]: string;
   [SettingsKey.CompressionConvertEnable]: boolean;
+  [SettingsKey.CompressionImageOutputFormat]: 'png' | 'source';
   [SettingsKey.CompressionConvert]: ConvertFormat[];
   [SettingsKey.CompressionConvertAlpha]: string;
   [SettingsKey.CompressionResizeEnable]: boolean;
@@ -91,28 +92,57 @@ interface SettingsState {
 interface SettingsAction {
   init: (reload?: boolean) => Promise<void>;
   set: (key: SettingsKey, value: any) => Promise<void>;
+  setMany: (values: Partial<SettingsState>) => Promise<void>;
   reset: () => Promise<void>;
 }
 
 type SettingsStore = SettingsState & SettingsAction;
 
+export const DEFAULT_IMAGE_PROCESSING = {
+  [SettingsKey.CompressionMode]: CompressionMode.Local,
+  [SettingsKey.CompressionType]: CompressionType.Lossless,
+  [SettingsKey.CompressionLevel]: 4,
+  [SettingsKey.CompressionThresholdEnable]: false,
+  [SettingsKey.CompressionThresholdValue]: 0.1,
+  [SettingsKey.CompressionImageOutputFormat]: 'png' as const,
+  [SettingsKey.CompressionConvertEnable]: false,
+  [SettingsKey.CompressionConvert]: [] as ConvertFormat[],
+  [SettingsKey.CompressionConvertAlpha]: '#FFFFFF',
+  [SettingsKey.CompressionResizeEnable]: false,
+  [SettingsKey.CompressionResizeDimensions]: [0, 0] as [number, number],
+  [SettingsKey.CompressionResizeFit]: ResizeFit.Cover,
+  [SettingsKey.CompressionWatermarkType]: WatermarkType.None,
+  [SettingsKey.CompressionKeepMetadata]: true,
+  [SettingsKey.CompressionWatermarkPosition]: WatermarkPosition.BottomRight,
+  [SettingsKey.CompressionWatermarkText]: '',
+  [SettingsKey.CompressionWatermarkTextColor]: '#FFFFFF',
+  [SettingsKey.CompressionWatermarkFontSize]: 72,
+  [SettingsKey.CompressionWatermarkImagePath]: '',
+  [SettingsKey.CompressionWatermarkImageOpacity]: 1,
+  [SettingsKey.CompressionWatermarkImageScale]: 0.15,
+};
+
+export const DEFAULT_VIDEO_PROCESSING = {
+  [SettingsKey.VideoPreset]: 'compact' as const,
+  [SettingsKey.VideoContainer]: VideoContainer.Mp4,
+  [SettingsKey.VideoCodec]: VideoCodec.Av1,
+  [SettingsKey.VideoQualityMode]: VideoQualityMode.Crf,
+  [SettingsKey.VideoCrf]: 35,
+  [SettingsKey.VideoBitrateKbps]: 2000,
+  [SettingsKey.VideoFramerate]: 0,
+  [SettingsKey.VideoResolution]: VideoResolution.Source,
+  [SettingsKey.VideoRotation]: VideoRotation.R0,
+  [SettingsKey.VideoAspect]: VideoAspect.Source,
+  [SettingsKey.VideoAudio]: VideoAudio.Auto,
+  [SettingsKey.VideoSpeed]: VideoSpeed.Medium,
+  [SettingsKey.VideoCustomArgs]: '',
+};
+
 const useSettingsStore = create(
   persist<SettingsStore>(
     (set, get) => ({
-      [SettingsKey.VideoPreset]: 'compact',
       [SettingsKey.VideoOutputFolder]: '',
-      [SettingsKey.VideoContainer]: VideoContainer.Mp4,
-      [SettingsKey.VideoCodec]: VideoCodec.Av1,
-      [SettingsKey.VideoQualityMode]: VideoQualityMode.Crf,
-      [SettingsKey.VideoCrf]: 35,
-      [SettingsKey.VideoBitrateKbps]: 2000,
-      [SettingsKey.VideoFramerate]: 0,
-      [SettingsKey.VideoResolution]: VideoResolution.Source,
-      [SettingsKey.VideoRotation]: VideoRotation.R0,
-      [SettingsKey.VideoAspect]: VideoAspect.Source,
-      [SettingsKey.VideoAudio]: VideoAudio.Auto,
-      [SettingsKey.VideoSpeed]: VideoSpeed.Medium,
-      [SettingsKey.VideoCustomArgs]: '',
+      ...DEFAULT_VIDEO_PROCESSING,
       appDataDirPath: '',
       settingsFilePath: '',
       defaultSettingsFilePath: '',
@@ -120,30 +150,11 @@ const useSettingsStore = create(
       [SettingsKey.Autostart]: false,
       [SettingsKey.AutoCheckUpdate]: true,
       [SettingsKey.PrivacyMode]: false,
-      [SettingsKey.CompressionMode]: CompressionMode.Local,
-      [SettingsKey.CompressionType]: CompressionType.Lossy,
-      [SettingsKey.CompressionLevel]: 4,
-      [SettingsKey.CompressionKeepMetadata]: true,
+      ...DEFAULT_IMAGE_PROCESSING,
       [SettingsKey.Concurrency]: 6,
-      [SettingsKey.CompressionThresholdEnable]: false,
-      [SettingsKey.CompressionThresholdValue]: 0.1,
-      [SettingsKey.CompressionOutput]: CompressionOutputMode.Overwrite,
+      [SettingsKey.CompressionOutput]: CompressionOutputMode.SaveAsNewFile,
       [SettingsKey.CompressionOutputSaveAsFileSuffix]: '_min',
       [SettingsKey.CompressionOutputSaveToFolder]: '',
-      [SettingsKey.CompressionConvertEnable]: false,
-      [SettingsKey.CompressionConvert]: [],
-      [SettingsKey.CompressionConvertAlpha]: '#FFFFFF',
-      [SettingsKey.CompressionResizeEnable]: false,
-      [SettingsKey.CompressionResizeDimensions]: [0, 0],
-      [SettingsKey.CompressionResizeFit]: ResizeFit.Cover,
-      [SettingsKey.CompressionWatermarkType]: WatermarkType.None,
-      [SettingsKey.CompressionWatermarkPosition]: WatermarkPosition.BottomRight,
-      [SettingsKey.CompressionWatermarkText]: '',
-      [SettingsKey.CompressionWatermarkTextColor]: '#FFFFFF',
-      [SettingsKey.CompressionWatermarkFontSize]: 72,
-      [SettingsKey.CompressionWatermarkImagePath]: '',
-      [SettingsKey.CompressionWatermarkImageOpacity]: 1,
-      [SettingsKey.CompressionWatermarkImageScale]: 0.15,
       [SettingsKey.CompressionWatchFileIgnore]: ['.git', 'node_modules'],
       [SettingsKey.CompressionWatchIgnoreNinePatch]: true,
       [SettingsKey.TinypngApiKeys]: [],
@@ -203,10 +214,14 @@ const useSettingsStore = create(
         }
       },
 
-      set: async (key, value) => {
-        set({ [key]: value });
+      set: (key, value) => get().setMany({ [key]: value }),
+
+      setMany: async (values) => {
+        set(values);
         const store = await load(SETTINGS_FILE_NAME, { autoSave: false });
-        await store.set(key, value);
+        for (const [key, value] of Object.entries(values)) {
+          await store.set(key, value);
+        }
         await store.save();
       },
 

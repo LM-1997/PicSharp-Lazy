@@ -23,6 +23,8 @@ import Convert from '@/pages/settings/compression/convert';
 import Resize from '@/pages/settings/compression/resize';
 import Watermark from '@/pages/settings/compression/watermark';
 import VideoAdvancedSettings from '@/pages/settings/video/advanced';
+import { VideoOutputFolder } from '@/pages/settings/video';
+import SpecificationSelector from '@/pages/specifications/selector';
 
 function ToolbarSettings() {
   const t = useI18n();
@@ -39,50 +41,67 @@ function ToolbarSettings() {
         </TooltipTrigger>
         <TooltipContent>{t('compress_settings')}</TooltipContent>
       </Tooltip>
-      <SheetContent
-        side='right'
-        className='flex w-full flex-col gap-0 p-0 sm:max-w-[560px]'
-      >
+      <SheetContent side='right' className='flex w-full flex-col gap-0 p-0 sm:max-w-[560px]'>
         <SheetHeader className='border-b px-6 py-4'>
           <SheetTitle>{t('compress_settings')}</SheetTitle>
           <SheetDescription>{t('compress_settings.description')}</SheetDescription>
         </SheetHeader>
-        <Tabs defaultValue='image' className='flex min-h-0 flex-1 flex-col'>
-          <TabsList className='mx-4 mt-3 grid grid-cols-2'>
-            <TabsTrigger value='image'>{t('compress_settings.image')}</TabsTrigger>
-            <TabsTrigger value='video'>{t('compress_settings.video')}</TabsTrigger>
-          </TabsList>
-          <TabsContent value='image' className='mt-3 min-h-0 flex-1'>
-            <div className='h-full space-y-4 overflow-y-auto px-3 pb-4'>
-              <Card>
-                <Mode />
-                <Type />
-                <Level />
-                <Metadata />
-              </Card>
-              <Card>
-                <Output />
-                <Threshold />
-              </Card>
-              <Card>
-                <Convert />
-              </Card>
-              <Card>
-                <Resize />
-              </Card>
-              <Card>
-                <Watermark />
-              </Card>
-            </div>
-          </TabsContent>
-          <TabsContent value='video' className='mt-3 min-h-0 flex-1'>
-            <div className='h-full overflow-y-auto px-3 pb-4'>
-              <VideoAdvancedSettings />
-            </div>
-          </TabsContent>
-        </Tabs>
+        <WorkspaceSettings />
       </SheetContent>
     </Sheet>
+  );
+}
+
+export function WorkspaceSettings() {
+  const t = useI18n();
+  return (
+    <Tabs defaultValue='image' className='flex min-h-0 flex-1 flex-col'>
+      <TabsList className='mx-4 mt-3 grid grid-cols-2'>
+        <TabsTrigger value='image'>{t('compress_settings.image')}</TabsTrigger>
+        <TabsTrigger value='video'>{t('compress_settings.video')}</TabsTrigger>
+      </TabsList>
+      <TabsContent value='image' className='mt-3 min-h-0 flex-1'>
+        <div className='h-full space-y-4 overflow-y-auto px-3 pb-4'>
+          <SpecificationSelector kind='image' />
+          <Card>
+            <Output />
+            <Threshold />
+          </Card>
+          <Card>
+            <Resize />
+            <Convert />
+          </Card>
+          <details className='space-y-3'>
+            <summary className='cursor-pointer rounded border p-3 text-sm font-medium'>
+              {t('workspace.advanced')}
+            </summary>
+            <Card>
+              <Mode />
+              <Type />
+              <Level />
+              <Metadata />
+            </Card>
+            <Card>
+              <Watermark />
+            </Card>
+          </details>
+        </div>
+      </TabsContent>
+      <TabsContent value='video' className='mt-3 min-h-0 flex-1'>
+        <div className='h-full overflow-y-auto px-3 pb-4'>
+          <SpecificationSelector kind='video' />
+          <Card className='my-3'>
+            <VideoOutputFolder />
+          </Card>
+          <details className='space-y-3'>
+            <summary className='cursor-pointer rounded border p-3 text-sm font-medium'>
+              {t('workspace.advanced')}
+            </summary>
+            <VideoAdvancedSettings />
+          </details>
+        </div>
+      </TabsContent>
+    </Tabs>
   );
 }
 

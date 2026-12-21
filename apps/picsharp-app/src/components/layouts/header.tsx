@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { FolderArchive, FolderSearch } from 'lucide-react';
+import { FolderArchive, FolderSearch, PanelsTopLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n';
@@ -12,7 +12,7 @@ import clsx from 'clsx';
 import { isProd, isDev, isMac } from '@/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SettingsGearIcon } from '@/components/animated-icon/setting';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import WindowControl from '@/components/window-control';
 import useCompressionStore from '@/store/compression';
 import { Badge } from '@/components/ui/badge';
@@ -37,7 +37,6 @@ function Header() {
   const { theme, setTheme } = useTheme();
   const { sidecar } = useAppStore(useSelector(['sidecar']));
   const location = useLocation();
-  const [activeTab, setActiveTab] = useState('compress');
   const { working, watchingFolder } = useCompressionStore(
     useSelector(['working', 'watchingFolder']),
   );
@@ -48,8 +47,14 @@ function Header() {
         {
           key: 'compress',
           icon: <FolderArchive className='size-4' />,
-          title: t('nav.compression'),
+          title: t('nav.batch_export'),
           href: '/compression/classic',
+        },
+        {
+          key: 'platforms',
+          icon: <PanelsTopLeft className='size-4' />,
+          title: t('nav.platform_specifications'),
+          href: '/compression/platforms',
         },
         {
           key: 'watch',
@@ -62,12 +67,8 @@ function Header() {
     [t],
   );
 
-  useEffect(() => {
-    const target = navigation.primary.find((item) => location.pathname.startsWith(item.href));
-    if (target) {
-      setActiveTab(target.key);
-    }
-  }, [location.pathname, navigation]);
+  const activeTab = navigation.primary.find((item) => location.pathname.startsWith(item.href))?.key;
+  const compactNav = working && !!watchingFolder;
 
   if (getCurrentWebviewWindow().label === 'main') {
     return (
@@ -81,51 +82,35 @@ function Header() {
         {working && watchingFolder && (
           <Badge
             variant='midnight'
-            className='absolute left-1/2 z-[10] -translate-x-1/2 cursor-pointer text-nowrap transition-all duration-300 hover:underline'
+            className='order-2 mx-3 min-w-0 max-w-sm cursor-pointer whitespace-nowrap hover:underline'
+            title={watchingFolder}
             onClick={() => {
               openPath(watchingFolder);
             }}
           >
-            <span className='max-w-[60vw] truncate'>{watchingFolder}</span>
+            <span className='truncate'>{watchingFolder}</span>
           </Badge>
         )}
-        <Tabs
-          value={activeTab}
-          className={cn(
-            'absolute left-1/2 -translate-x-1/2 transition-all duration-300',
-            working &&
-              cn(
-                isMac && isTrafficLightVisible
-                  ? 'left-[73px] -translate-x-0'
-                  : 'left-2 -translate-x-0',
-              ),
-          )}
-        >
+        <Tabs value={activeTab} className={cn('order-1 shrink-0', !compactNav && 'mx-auto')}>
           <TabsList className='dark:border-white/10 dark:bg-black/30'>
             {navigation.primary.map((item) => (
               <Link key={item.key} to={item.href}>
                 <TabsTrigger
                   value={item.key}
+                  title={item.title}
                   className={cn(
-                    'group flex select-none items-center justify-center',
-                    !working && 'gap-2',
+                    'flex select-none items-center justify-center whitespace-nowrap',
+                    !compactNav && 'gap-2',
                   )}
                 >
                   {item.icon}
-                  <div
-                    className={cn(
-                      working &&
-                        'w-0 max-w-[max-content] overflow-hidden text-left transition-all duration-300 group-hover:ml-2 group-hover:w-[60px]',
-                    )}
-                  >
-                    {item.title}
-                  </div>
+                  <span className={cn(compactNav && 'sr-only')}>{item.title}</span>
                 </TabsTrigger>
               </Link>
             ))}
           </TabsList>
         </Tabs>
-        <div className='absolute right-2 flex items-center gap-2'>
+        <div className='order-3 ml-auto flex shrink-0 items-center gap-2'>
           <Tooltip>
             <TooltipTrigger>
               <Link to='/settings' title={t('nav.settings')} viewTransition>

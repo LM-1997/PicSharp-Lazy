@@ -6,6 +6,7 @@ import { parsePaths, humanSize } from '@/utils/fs';
 import { VALID_MEDIA_EXTS } from '@/constants';
 import { isValidArray, correctFloat } from '@/utils';
 import Compressor, { ICompressor } from '@/utils/compressor';
+import { imageSpecsFor } from '@/utils/image-exports';
 import { SettingsKey, CompressionMode, CompressionOutputMode } from '@/constants';
 import { exists } from '@tauri-apps/plugin-fs';
 import { isString } from 'radash';
@@ -34,6 +35,7 @@ function CompressionWatch() {
   const isFirstInit = useRef(true);
   const ctrlRef = useRef<AbortController | null>(null);
   const r = useReport();
+  const allowOverwriteRef = useRef(false);
   const drainingRef = useRef(false);
   const activeRef = useRef(true);
   const runningRef = useRef(new Map<string, FileInfo>());
@@ -57,7 +59,7 @@ function CompressionWatch() {
       const {
         [SettingsKey.TinypngApiKeys]: tinypngApiKeys,
         [SettingsKey.CompressionMode]: compressionMode,
-        [SettingsKey.CompressionOutput]: outputMode,
+        [SettingsKey.CompressionOutput]: configuredOutput,
         [SettingsKey.CompressionOutputSaveToFolder]: saveToFolder,
         [SettingsKey.CompressionOutputSaveAsFileSuffix]: saveAsFileSuffix,
         [SettingsKey.CompressionThresholdEnable]: thresholdEnable,
@@ -81,10 +83,15 @@ function CompressionWatch() {
         [SettingsKey.CompressionKeepMetadata]: keepMetadata,
       } = useSettingsStore.getState();
 
+      const outputMode =
+        configuredOutput === CompressionOutputMode.Overwrite && !allowOverwriteRef.current
+          ? CompressionOutputMode.SaveAsNewFile
+          : configuredOutput;
+
       // Image-only preflight errors must not block locally encoded videos.
       const { watchingFolder } = useCompressionStore.getState();
       let imageError = '';
-      if (compressionMode !== CompressionMode.Local && !isValidArray(tinypngApiKeys)) {
+      if (compressionMode === CompressionMode.Remote && !isValidArray(tinypngApiKeys)) {
         imageError = t('tips.tinypng_api_keys_not_configured');
       } else if (outputMode === CompressionOutputMode.SaveToNewFolder) {
         if (!saveToFolder) imageError = t('tips.save_to_folder_not_configured');
@@ -93,7 +100,7 @@ function CompressionWatch() {
           imageError = t('tips.save_to_folder_not_exists', { path: saveToFolder });
       }
       const tasks = files.filter((file) => {
-        if (file.mediaType === 'video' || !imageError) return true;
+        if (file.mediaType === 'video' || !imageError || (imageSpecsFor(file).length && imageError === t('tips.tinypng_api_keys_not_configured'))) return true;
         file.status = ICompressor.Status.Failed;
         file.errorMessage = imageError;
         rejected++;
@@ -102,7 +109,7 @@ function CompressionWatch() {
       eventEmitter.emit('update_file_item', 'all');
 
       await new Compressor({
-        compressionMode,
+        compressionMode: isValidArray(tinypngApiKeys) ? compressionMode : CompressionMode.Local,
         compressionLevel,
         compressionType,
         limitCompressRate: thresholdEnable ? thresholdValue : undefined,
@@ -161,7 +168,7 @@ function CompressionWatch() {
             targetFile.originalTempPathConverted = res.original_temp_path
               ? convertFileSrc(res.original_temp_path)
               : '';
-            targetFile.saveType = outputMode;
+            targetFile.saveType = targetFile.imageExportResults?.length ? undefined : outputMode;
             if (isValidArray(res.convert_results)) {
               targetFile.convertResults = res.convert_results;
             }
@@ -315,6 +322,15 @@ function CompressionWatch() {
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     async function handleWatch() {
+      if (useSettingsStore.getState()[SettingsKey.CompressionImageOutputFormat] !== 'png' && useSettingsStore.getState()[SettingsKey.CompressionOutput] === CompressionOutputMode.Overwrite) {
+        allowOverwriteRef.current = await message.confirm({
+          title: t('export.overwrite_title'),
+          description: t('export.watch_overwrite_description'),
+          confirmText: t('export.watch_overwrite'),
+          cancelText: t('export.watch_save_copy'),
+        });
+      }
+      if (ctrl.signal.aborted) return;
       const { compression_watch_file_ignore: ignores = [] } = useSettingsStore.getState();
       const { sidecar } = useAppStore.getState();
       fetchEventSource(`${sidecar?.origin}/stream/watch/new-images`, {

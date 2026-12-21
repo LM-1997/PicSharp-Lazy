@@ -10,7 +10,8 @@ import { useUpdate } from 'ahooks';
 import { exists } from '@tauri-apps/plugin-fs';
 import { getOSPlatform, isValidArray } from '@/utils';
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { RefreshCw, Ellipsis, Film, X, Play } from 'lucide-react';
+import { dirname } from '@tauri-apps/api/path';
+import { RefreshCw, Ellipsis, Film, X, Play, SlidersHorizontal } from 'lucide-react';
 import { calImageWindowSize, spawnWindow, createWebviewWindow } from '@/utils/window';
 import { WebviewWindow, getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -31,15 +32,27 @@ import { Button } from '@/components/ui/button';
 import FileSettingsDialog from './file-settings-dialog';
 import { Progress } from '@/components/ui/progress';
 import { cancelVideo, compressVideo, videoTime, requestVideoPreview } from '@/utils/video';
+import { retryImageExport } from '@/utils/image-exports';
+import { useTranslation } from 'react-i18next';
 export interface FileCardProps {
   path: FileInfo['path'];
+  selected?: boolean;
+  editing?: boolean;
+  selectionDisabled?: boolean;
+  onSelect?: (next: boolean) => void;
+  onEdit?: () => void;
 }
 
 function FileCard(props: FileCardProps) {
-  const { path } = props;
+  const { path, selected, editing, selectionDisabled, onSelect, onEdit } = props;
   const update = useUpdate();
   const t = useI18n();
-  const { eventEmitter, fileMap } = useCompressionStore(useSelector(['eventEmitter', 'fileMap']));
+  const { i18n } = useTranslation();
+  const zh = i18n.resolvedLanguage === 'zh-CN';
+  const [retrying, setRetrying] = useState('');
+  const { eventEmitter, fileMap, imageExportSpecs, inCompressing } = useCompressionStore(
+    useSelector(['eventEmitter', 'fileMap', 'imageExportSpecs', 'inCompressing']),
+  );
   const file = fileMap.get(path);
   const imgRef = useRef<ImageViewerRef>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -256,7 +269,8 @@ function FileCard(props: FileCardProps) {
       type: 'item',
       name: t('compression.file_action.file_settings'),
       onClick: async () => {
-        setSettingsOpen(true);
+        if (onEdit) onEdit();
+        else setSettingsOpen(true);
       },
     };
     menuItems.push(settingsMenuItem);
@@ -344,7 +358,10 @@ function FileCard(props: FileCardProps) {
   return (
     <div
       ref={cardRef}
-      className='bg-background group relative rounded-lg border transition-all duration-300 hover:shadow-lg dark:border-neutral-700'
+      className={cn(
+        'bg-background group relative rounded-lg border transition-all duration-300 hover:shadow-lg dark:border-neutral-700',
+        editing && 'ring-primary ring-2',
+      )}
       onContextMenu={fileContextMenuHandler}
     >
       <div
@@ -360,6 +377,28 @@ function FileCard(props: FileCardProps) {
           backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0px',
         }}
       >
+        {onSelect && (
+          <input
+            type='checkbox'
+            checked={selected}
+            disabled={selectionDisabled}
+            onChange={(event) => onSelect(event.target.checked)}
+            aria-label={file.name}
+            className='absolute left-2 top-2 z-10 h-4 w-4 cursor-pointer accent-indigo-600'
+          />
+        )}
+        {onEdit && (
+          <Button
+            variant='secondary'
+            size='icon'
+            className='absolute right-9 top-2 z-10 h-6 w-6'
+            disabled={selectionDisabled}
+            aria-label={t('compression.file_action.file_settings')}
+            onClick={onEdit}
+          >
+            <SlidersHorizontal className='size-3' />
+          </Button>
+        )}
         <Button
           variant='ghost'
           size='icon'
@@ -413,13 +452,16 @@ function FileCard(props: FileCardProps) {
         <Tooltip title={file.path} arrow={false}>
           <div className='flex items-center gap-1'>
             <ImgTag type={file.ext} />
-            <div className='text-foreground text-md max-w-[100%] overflow-hidden text-ellipsis whitespace-nowrap font-normal'>
+            <div
+              className='text-foreground text-md min-w-0 flex-1 truncate font-normal'
+              title={file.name}
+            >
               {file.name}
             </div>
           </div>
         </Tooltip>
-        <div className='flex items-center justify-between'>
-          <div className='flex items-center gap-1'>
+        <div className='flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5'>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-1 whitespace-nowrap'>
             <Tooltip
               title={t('tips.file_size', {
                 bytes: file.bytesSize?.toLocaleString(),
@@ -521,7 +563,7 @@ function FileCard(props: FileCardProps) {
                 {t('settings.compression.convert.enable.title')}
               </span>
             </Divider>
-            <div className='mt-1 flex items-center justify-center gap-[2px]'>
+            <div className='mt-1 flex flex-wrap items-center justify-center gap-[2px]'>
               {file.convertResults.map((item) => (
                 <Tooltip
                   title={
@@ -545,8 +587,88 @@ function FileCard(props: FileCardProps) {
             </div>
           </>
         )}
+        {!!file.imageExportResults?.length && (
+          <div className='mt-2 grid gap-1 border-t pt-1 text-xs'>
+            {file.imageExportResults.map((result) => {
+              const spec = (file.imageExportSpecs ?? imageExportSpecs).find(
+                (item) => item.id === result.id,
+              );
+              const label = spec
+                ? `${spec.width}×${spec.height} · ${(spec.format ?? 'png').toUpperCase()}`
+                : result.id;
+              return (
+                <div className='bg-muted/60 min-w-0 rounded px-1 py-0.5' key={result.id}>
+                  <span className='block truncate font-medium' title={label}>
+                    {label}
+                  </span>
+                  {result.status === 'failed' ? (
+                    <div className='flex flex-wrap items-center justify-between gap-x-1'>
+                      <span className='text-destructive' title={result.error}>
+                        {zh ? '失败' : 'Failed'}
+                      </span>
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        className='h-6 px-1 text-xs'
+                        disabled={inCompressing || !!retrying}
+                        onClick={async () => {
+                          setRetrying(result.id);
+                          try {
+                            await retryImageExport(file, result.id);
+                          } catch (error) {
+                            messageApi?.error(String(error));
+                          } finally {
+                            setRetrying('');
+                          }
+                        }}
+                      >
+                        {retrying === result.id
+                          ? zh
+                            ? '重试中…'
+                            : 'Retrying…'
+                          : zh
+                            ? '重试'
+                            : 'Retry'}
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type='button'
+                      className='text-primary max-w-full truncate underline'
+                      title={result.outputPath}
+                      onClick={() => {
+                        if (result.outputPath)
+                          revealItemInDir(result.outputPath).catch((error) =>
+                            messageApi?.error(String(error)),
+                          );
+                      }}
+                    >
+                      {zh ? '查看成品' : 'Show output'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {onEdit && file.outputPath && file.status === ICompressor.Status.Completed && (
+          <Button
+            variant='link'
+            size='sm'
+            className='mt-1 h-6 max-w-full px-0 text-xs'
+            onClick={async () => {
+              try {
+                await openPath(await dirname(file.outputPath));
+              } catch (error) {
+                messageApi?.error(String(error));
+              }
+            }}
+          >
+            {t('workspace.open_output_folder')}
+          </Button>
+        )}
       </div>
-          <FileSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} path={path} />
+      <FileSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} path={path} />
     </div>
   );
 }

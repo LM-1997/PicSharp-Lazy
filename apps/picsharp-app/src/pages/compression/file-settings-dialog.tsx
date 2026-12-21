@@ -41,6 +41,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { buildVideoCommandPreview } from '@/utils/video';
 import { VIDEO_PLATFORM_PRESETS } from '@/pages/settings/video/advanced';
+import CropPreview from './crop-preview';
 
 export interface FileSettingsDialogProps {
   open: boolean;
@@ -72,9 +73,24 @@ function Row({
 
 function FileSettingsDialog({ open, onOpenChange, path }: FileSettingsDialogProps) {
   const t = useI18n();
-  const { fileMap, eventEmitter } = useCompressionStore(
-    useSelector(['fileMap', 'eventEmitter']),
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className='flex max-h-[85vh] w-full max-w-[560px] flex-col gap-0 sm:max-w-[560px]'>
+        <DialogHeader className='border-b px-6 pb-3'>
+          <DialogTitle>{t('compression.file_action.file_settings')}</DialogTitle>
+          <DialogDescription className='sr-only'>
+            {t('compress_settings.description')}
+          </DialogDescription>
+        </DialogHeader>
+        <FileSettings path={path} />
+      </DialogContent>
+    </Dialog>
   );
+}
+
+export function FileSettings({ path }: { path: string }) {
+  const t = useI18n();
+  const { fileMap, eventEmitter } = useCompressionStore(useSelector(['fileMap', 'eventEmitter']));
   const file = fileMap.get(path);
   const isVideo = file?.mediaType === 'video';
   const hasOverride = isVideo ? !!file?.videoSettings : !!file?.customSettings;
@@ -82,6 +98,7 @@ function FileSettingsDialog({ open, onOpenChange, path }: FileSettingsDialogProp
   // changes the fileMap reference nor this memoized component's props —
   // bump a local counter so the controlled selects and preview refresh.
   const update = useUpdate();
+  const global = useSettingsStore();
 
   const commit = () => {
     if (file) {
@@ -109,34 +126,31 @@ function FileSettingsDialog({ open, onOpenChange, path }: FileSettingsDialogProp
 
   if (!file) return null;
 
-  const global = useSettingsStore.getState();
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex max-h-[85vh] w-full max-w-[560px] flex-col gap-0 sm:max-w-[560px]'>
-        <DialogHeader className='border-b px-6 py-4'>
-          <DialogTitle className='flex items-center gap-2 truncate pr-6'>
-            <span className='truncate'>{file.name}</span>
-            {hasOverride && <Badge variant='third'>{t('file_settings.active')}</Badge>}
-          </DialogTitle>
-          <DialogDescription>
-            {isVideo
-              ? t('file_settings.video.description')
-              : t('file_settings.image.description')}
-          </DialogDescription>
-        </DialogHeader>
-        {isVideo ? (
-          <VideoForm file={file} global={global} onChange={setVideo} onReset={resetOverride} />
-        ) : (
-          <ImageForm
-            file={file}
-            global={global}
-            onChange={setImage}
-            onReset={resetOverride}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <div className='flex min-h-0 flex-1 flex-col overflow-auto'>
+      <div className='border-b px-3 py-3'>
+        <div className='flex items-center gap-2 truncate text-sm font-semibold'>
+          <span className='truncate'>{file.name}</span>
+          {hasOverride && <Badge variant='third'>{t('file_settings.active')}</Badge>}
+        </div>
+        <p className='text-muted-foreground text-xs'>
+          {isVideo ? t('file_settings.video.description') : t('file_settings.image.description')}
+        </p>
+      </div>
+      <CropPreview
+        file={file}
+        global={global}
+        onPositionChange={(position) => {
+          if (isVideo) setVideo('crop_position', position);
+          else setImage('cropPosition', position);
+        }}
+      />
+      {isVideo ? (
+        <VideoForm file={file} global={global} onChange={setVideo} onReset={resetOverride} />
+      ) : (
+        <ImageForm file={file} global={global} onChange={setImage} onReset={resetOverride} />
+      )}
+    </div>
   );
 }
 
@@ -150,7 +164,9 @@ interface FormProps {
 function VideoForm({ file, global, onChange, onReset }: FormProps) {
   const t = useI18n();
   const v = <K extends keyof VideoEncodeSettings>(key: K) =>
-    file.videoSettings ? (file.videoSettings[key] as VideoEncodeSettings[K] | undefined) : undefined;
+    file.videoSettings
+      ? (file.videoSettings[key] as VideoEncodeSettings[K] | undefined)
+      : undefined;
   const container = v('container') ?? global.video_container;
   const codec = v('codec') ?? global.video_codec;
   const qualityMode = v('quality_mode') ?? global.video_quality_mode;
@@ -163,6 +179,7 @@ function VideoForm({ file, global, onChange, onReset }: FormProps) {
   const audio = v('audio') ?? global.video_audio;
   const speed = v('speed') ?? global.video_speed;
   const customArgs = v('custom_args') ?? global.video_custom_args;
+  const cropPosition = v('crop_position');
 
   const crfMax = codec === VideoCodec.Av1 || codec === VideoCodec.Vp9 ? 63 : 51;
   const command = useMemo(
@@ -180,8 +197,23 @@ function VideoForm({ file, global, onChange, onReset }: FormProps) {
         audio,
         speed,
         custom_args: customArgs,
+        crop_position: cropPosition,
       }),
-    [container, codec, qualityMode, crf, bitrate, framerate, resolution, rotation, aspect, audio, speed, customArgs],
+    [
+      container,
+      codec,
+      qualityMode,
+      crf,
+      bitrate,
+      framerate,
+      resolution,
+      rotation,
+      aspect,
+      audio,
+      speed,
+      customArgs,
+      cropPosition,
+    ],
   );
 
   const applyPlatformPreset = (value: string) => {

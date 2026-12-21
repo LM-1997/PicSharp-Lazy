@@ -21,7 +21,7 @@ function SettingsAboutVersion() {
       description={t('settings.about.detail.description')}
     >
       <a
-        href='https://github.com/AkiraBit/PicSharp'
+        href='https://github.com/LM-1997/PicSharp-Lazy'
         target='_blank'
         onClick={() => r('github_click')}
       >

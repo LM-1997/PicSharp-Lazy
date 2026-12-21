@@ -11,7 +11,7 @@ import {
 } from '../../constants';
 import { getThreadPool } from '../../workers/thread-pool';
 import { PngRowFilter } from '@napi-rs/image';
-import { payloadValidator } from '../utils';
+import { payloadValidator, resizeCropPosition } from '../utils';
 
 const app = new Hono();
 
@@ -34,6 +34,7 @@ const OptionsSchema = z
     resize_enable: z.boolean().optional().default(false),
     resize_dimensions: z.array(z.number()).optional().default([0, 0]),
     resize_fit: z.nativeEnum(ResizeFit).optional().default(ResizeFit.Cover),
+    resize_crop_position: resizeCropPosition,
     watermark_type: z.nativeEnum(WatermarkType).optional().default(WatermarkType.None),
     watermark_position: z
       .nativeEnum(WatermarkPosition)

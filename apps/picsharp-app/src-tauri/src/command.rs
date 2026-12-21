@@ -4,6 +4,16 @@ use tauri::ipc::Response;
 use tauri::{command, Manager};
 use tauri::{AppHandle, Runtime};
 
+#[cfg(target_os = "windows")]
+fn background_command(program: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut command = Command::new(program);
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
 #[cfg(target_os = "macos")]
 #[command]
 pub async fn ipc_open_system_preference_notifications() -> Response {
@@ -44,7 +54,7 @@ pub async fn ipc_open_system_preference_notifications() -> Response {
     ];
 
     for (cmd, args) in methods {
-        match Command::new(cmd).args(&args).spawn() {
+        match background_command(cmd).args(&args).spawn() {
             Ok(_) => {
                 info!("Successfully opened Notifications settings on Windows");
                 return Response::new(
@@ -269,9 +279,7 @@ pub async fn kill_processes_by_name(process_name_pattern: &str) -> Result<String
 
     #[cfg(target_os = "windows")]
     {
-        use std::process::Command;
-
-        let tasklist_output = Command::new("tasklist")
+        let tasklist_output = background_command("tasklist")
             .arg("/FI")
             .arg(&format!("IMAGENAME eq *{}*", process_name_pattern))
             .arg("/FO")
@@ -293,7 +301,7 @@ pub async fn kill_processes_by_name(process_name_pattern: &str) -> Result<String
                             if parts.len() > 0 {
                                 let process_name = parts[0].trim_matches('"');
 
-                                let kill_result = Command::new("taskkill")
+                                let kill_result = background_command("taskkill")
                                     .arg("/F")
                                     .arg("/IM")
                                     .arg(process_name)

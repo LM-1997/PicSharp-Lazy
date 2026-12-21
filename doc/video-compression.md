@@ -101,7 +101,7 @@ python3 scripts/prepare-macos-sidecar.py --node /path/to/node-v20.20.2-darwin-ar
 pnpm --filter @picsharp/picsharp-app exec tauri build --bundles app,dmg --config src-tauri/tauri.macos.local.conf.json --ci
 ```
 
-产物在 `target/release/bundle/macos/PicSharp.app` 和 `target/release/bundle/dmg/`。应用内置图片助手、FFmpeg、ffprobe 及动态库，运行时不需要安装 Node.js、Homebrew 或启动开发服务。若需支持更早的 macOS，应替换成对应最低系统版本的视频引擎和动态库后再调整此配置。
+产物在 `target/release/bundle/macos/PicSharp-Lazy Studio.app` 和 `target/release/bundle/dmg/`。应用内置图片助手、FFmpeg、ffprobe 及动态库，运行时不需要安装 Node.js、Homebrew 或启动开发服务。若需支持更早的 macOS，应替换成对应最低系统版本的视频引擎和动态库后再调整此配置。
 
 ## 验证
 

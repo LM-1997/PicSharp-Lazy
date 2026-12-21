@@ -1,3 +1,11 @@
+# PicSharp-Lazy Studio
+
+PicSharp-Lazy Studio 是基于 [PicSharp-Lazy](https://github.com/lazyq666/PicSharp-Lazy) 的图片与视频批量导出工具，面向需要按平台规格交付素材的工作流程。项目源自 [PicSharp](https://github.com/AkiraBit/PicSharp)，沿用 AGPL-3.0 许可证。
+
+在「批量导出」工作台拖入素材，在右侧选择图片或视频规格，检查尺寸、裁切和输出位置，然后点击「导出」。经常使用的规格可在「平台规格」中收藏。需要持续处理来稿时，在「文件夹监听」选择目录。
+
+下文保留了 PicSharp 原版的功能与平台说明，原版下载链接指向上游安装包。
+
 <!-- <div align="center">
   <a href="" target="_blank">
     <img src="./doc/logo.png" alt="PicSharp Logo" width="20%" />

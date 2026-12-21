@@ -17,6 +17,7 @@ import tinify from './controllers/compress/tinypng';
 import watch from './controllers/watch';
 import Sentry from '@sentry/node';
 import { captureError } from './utils';
+import { exportImage, imageExportRequest } from './services/image-export';
 
 export function createApp() {
   const app = new Hono()
@@ -76,6 +77,15 @@ export function createApp() {
       });
       throw new Error('Sentry error test!');
     });
+  app.post('/api/image-export', async (c) => {
+    const request = imageExportRequest.safeParse(await c.req.json());
+    if (!request.success) return c.json({ err_msg: request.error.issues.map((issue) => issue.message).join(', ') }, 400);
+    try {
+      return c.json(await exportImage(request.data));
+    } catch (error) {
+      return c.json({ err_msg: error instanceof Error ? error.message : String(error) }, 422);
+    }
+  });
   app.route('/api/codec', createCodecRouter());
   app.route('/api/image-viewer', createImageViewerRouter());
   app.route('/api/compress/png', png);

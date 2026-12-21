@@ -1,7 +1,15 @@
 import Logo from '@/assets/logo.png';
 import { useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { Settings, FolderArchive, FolderSearch, Moon, Sun, MonitorCog } from 'lucide-react';
+import {
+  Settings,
+  FolderArchive,
+  FolderSearch,
+  Moon,
+  Sun,
+  MonitorCog,
+  PanelsTopLeft,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n';
@@ -43,8 +51,13 @@ export default function SidebarNav() {
     primary: [
       {
         icon: <FolderArchive className='size-4' />,
-        title: t('nav.compression'),
+        title: t('nav.batch_export'),
         href: '/compression/classic',
+      },
+      {
+        icon: <PanelsTopLeft className='size-4' />,
+        title: t('nav.platform_specifications'),
+        href: '/compression/platforms',
       },
       {
         icon: <FolderSearch className='size-4' />,

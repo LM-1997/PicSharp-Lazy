@@ -70,7 +70,7 @@ export async function initTray() {
   const menu = await createTrayMenu();
   const icon = await defaultWindowIcon();
   const options: TrayIconOptions = {
-    tooltip: 'PicSharp',
+    tooltip: 'PicSharp-Lazy Studio',
     icon,
     iconAsTemplate: true,
     menu,

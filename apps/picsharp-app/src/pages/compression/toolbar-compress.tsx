@@ -1,4 +1,4 @@
-import { memo, useRef, useContext, useEffect } from 'react';
+import { memo, useRef, useContext, useEffect, useState } from 'react';
 import { useUpdate } from 'ahooks';
 import { Button } from '@/components/ui/button';
 import { Sparkles, LoaderPinwheel } from 'lucide-react';
@@ -8,6 +8,7 @@ import useSelector from '@/hooks/useSelector';
 import { SettingsKey, CompressionMode, CompressionOutputMode } from '@/constants';
 import { isValidArray, correctFloat, calProgress } from '@/utils';
 import Compressor from '@/utils/compressor';
+import { imageSpecsFor } from '@/utils/image-exports';
 import { humanSize } from '@/utils/fs';
 import { isString } from 'radash';
 import { useI18n } from '@/i18n';
@@ -20,17 +21,17 @@ import message from '@/components/message';
 import { AppContext } from '@/routes';
 import { openSettingsWindow } from '@/utils/window';
 import { useReport } from '@/hooks/useReport';
-import { exists } from '@tauri-apps/plugin-fs';
+import { open } from '@tauri-apps/plugin-dialog';
+import { stat } from '@tauri-apps/plugin-fs';
 import { captureError } from '@/utils';
 
 function ToolbarCompress() {
   const { sidecar, imageTempDir } = useAppStore(useSelector(['sidecar', 'imageTempDir']));
-  const { selectedFiles, fileMap, files, setInCompressing, inCompressing, eventEmitter } =
+  const { selectedFiles, fileMap, setInCompressing, inCompressing, eventEmitter } =
     useCompressionStore(
       useSelector([
         'selectedFiles',
         'fileMap',
-        'files',
         'setInCompressing',
         'inCompressing',
         'eventEmitter',
@@ -100,8 +101,11 @@ function ToolbarCompress() {
       eventEmitter.off('update_file_item', update);
     };
   }, [eventEmitter]);
+  const [checking, setChecking] = useState(false);
+  const [issue, setIssue] = useState<{ keys: boolean; imagePaths: string[]; videoFolder: boolean }>();
+  const exportLock = useRef(false);
   const disabledCompress =
-    !files.length ||
+    checking ||
     inCompressing ||
     !selectedFiles.some(
       (file) =>
@@ -111,97 +115,64 @@ function ToolbarCompress() {
         fileMap.get(file)?.status === ICompressor.Status.Cancelled,
     );
 
-  const handleCompress = async () => {
-    // Read fresh state so programmatic triggers (restart_compress) see the
-    // file list as it was just reset, not as of the last render
+  const handleCompress = async (local = false) => {
+    if (exportLock.current) return;
+    exportLock.current = true;
+    setChecking(true);
     const { selectedFiles, fileMap } = useCompressionStore.getState();
-    r('classic_compress_start', {
-      files_num: selectedFiles.length,
-    });
-    const hasImages = selectedFiles.some((path) => {
-      const file = fileMap.get(path);
-      return file && file.mediaType !== 'video' && file.status !== ICompressor.Status.Completed;
-    });
+    const candidates = selectedFiles.map((path) => fileMap.get(path)).filter((file) =>
+      file && [ICompressor.Status.Pending, ICompressor.Status.Failed, ICompressor.Status.Undone, ICompressor.Status.Cancelled].includes(file.status),
+    );
+    const outputFor = (file: FileInfo) => file.customSettings?.outputMode ?? outputMode;
+    const folderFor = (file: FileInfo) => file.customSettings?.saveToFolder ?? saveToFolder;
+    const isDirectory = async (path: string) => {
+      if (!path) return false;
+      try {
+        return (await stat(path)).isDirectory;
+      } catch {
+        return false;
+      }
+    };
     let fulfilled = 0;
     let rejected = 0;
+    let files: FileInfo[] = [];
     const rejectedList = [];
-    let startTime = Date.now();
+    const startTime = Date.now();
     try {
-      if (hasImages && compressionMode !== CompressionMode.Local && !isValidArray(tinypngApiKeys)) {
-        r('tinypng_api_keys_not_configured');
-        const result = await message.confirm({
-          title: t('tips.tinypng_api_keys_not_configured'),
-          confirmText: t('goToSettings'),
+      const hasKeys = isValidArray(tinypngApiKeys);
+      const missingKeys = !local && compressionMode === CompressionMode.Remote && !hasKeys;
+      const images = candidates.filter((file) => file.mediaType !== 'video');
+      const folders = new Set(images.filter((file) => outputFor(file) === CompressionOutputMode.SaveToNewFolder).map(folderFor));
+      const invalid = new Set(
+        (await Promise.all([...folders].map(async (path) => [path, await isDirectory(path)] as const)))
+          .filter(([, valid]) => !valid).map(([path]) => path),
+      );
+      const blocked = images.filter((file) => outputFor(file) === CompressionOutputMode.SaveToNewFolder && invalid.has(folderFor(file)));
+      const videoFolder = useSettingsStore.getState()[SettingsKey.VideoOutputFolder];
+      const invalidVideoFolder = !!videoFolder && candidates.some((file) => file.mediaType === 'video') && !(await isDirectory(videoFolder));
+      const keys = missingKeys && images.some((file) => !imageSpecsFor(file).length);
+      setIssue(keys || blocked.length || invalidVideoFolder
+        ? { keys, imagePaths: blocked.map((file) => file.path), videoFolder: invalidVideoFolder }
+        : undefined);
+      files = candidates.filter((file) => file.mediaType === 'video' ? !invalidVideoFolder : (!missingKeys || imageSpecsFor(file).length > 0) && !blocked.includes(file));
+      const overwrite = files.filter((file) => file.mediaType !== 'video' && !imageSpecsFor(file).length && outputFor(file) === CompressionOutputMode.Overwrite);
+      if (overwrite.length) {
+        const approved = await message.confirm({
+          title: t('export.overwrite_title'),
+          description: t('export.overwrite_description', { count: overwrite.length }),
+          confirmText: t('export.overwrite'),
           cancelText: t('cancel'),
         });
-        if (result) {
-          openSettingsWindow({
-            subpath: 'tinypng',
-            hash: 'tinypng-api-keys',
-          });
-        }
-        return;
+        if (!approved) files = files.filter((file) => !overwrite.includes(file));
       }
-
-      if (hasImages && outputMode === CompressionOutputMode.SaveToNewFolder && !saveToFolder) {
-        r('save_to_folder_not_configured');
-        const result = await message.confirm({
-          title: t('tips.save_to_folder_not_configured'),
-          confirmText: t('goToSettings'),
-          cancelText: t('cancel'),
-        });
-        if (result) {
-          openSettingsWindow({
-            subpath: 'compression',
-            hash: 'output',
-          });
-        }
-        return;
-      }
-
-      if (
-        hasImages &&
-        outputMode === CompressionOutputMode.SaveToNewFolder &&
-        saveToFolder &&
-        !(await exists(saveToFolder))
-      ) {
-        r('save_to_folder_not_exists');
-        const result = await message.confirm({
-          title: t('tips.save_to_folder_not_exists', {
-            path: saveToFolder,
-          }),
-          confirmText: t('goToSettings'),
-          cancelText: t('cancel'),
-        });
-        if (result) {
-          openSettingsWindow({
-            subpath: 'compression',
-            hash: 'output',
-          });
-        }
-        return;
-      }
-
+      if (!files.length) return;
+      r('classic_compress_start', { files_num: files.length });
       setInCompressing(true);
-      const files = selectedFiles
-        .map<FileInfo>((id) => {
-          const file = fileMap.get(id);
-          if (
-            file &&
-            (file.status === ICompressor.Status.Pending ||
-              file.status === ICompressor.Status.Failed ||
-              file.status === ICompressor.Status.Undone ||
-              file.status === ICompressor.Status.Cancelled)
-          ) {
-            file.status = ICompressor.Status.Processing;
-            return file;
-          }
-        })
-        .filter(Boolean);
+      for (const file of files) file.status = ICompressor.Status.Processing;
 
       eventEmitter.emit('update_file_item', 'all');
       await new Compressor({
-        compressionMode,
+        compressionMode: local || !hasKeys ? CompressionMode.Local : compressionMode,
         compressionLevel,
         compressionType,
         limitCompressRate: thresholdEnable ? thresholdValue : undefined,
@@ -254,7 +225,7 @@ function ToolbarCompress() {
             targetFile.originalTempPathConverted = res.original_temp_path
               ? convertFileSrc(res.original_temp_path)
               : '';
-            targetFile.saveType = outputMode;
+            targetFile.saveType = targetFile.imageExportResults?.length ? undefined : outputFor(targetFile);
             if (isValidArray(res.convert_results)) {
               targetFile.convertResults = res.convert_results;
             }
@@ -336,6 +307,8 @@ function ToolbarCompress() {
         indicatorRef.current.textContent = '0%';
       }
       setInCompressing(false);
+      setChecking(false);
+      exportLock.current = false;
     }
   };
 
@@ -354,8 +327,50 @@ function ToolbarCompress() {
     };
   }, [eventEmitter]);
 
+  const chooseFolder = async (video: boolean) => {
+    try {
+      const directory = await open({ directory: true, multiple: false });
+      if (!directory) return;
+      if (video) {
+        await useSettingsStore.getState().set(SettingsKey.VideoOutputFolder, directory);
+      } else {
+        const { fileMap } = useCompressionStore.getState();
+        for (const path of issue?.imagePaths ?? []) {
+          const file = fileMap.get(path);
+          if (file) file.customSettings = { ...file.customSettings, saveToFolder: directory };
+        }
+      }
+      await handleCompress();
+    } catch (error) {
+      captureError(error);
+      messageApi?.error(t('common.compress_failed_msg'));
+    }
+  };
+
   return (
-    <Button size='sm' disabled={disabledCompress} onClick={handleCompress} className='relative'>
+    <div className='flex flex-wrap items-center justify-end gap-2'>
+      {issue?.keys && (
+        <div className='flex flex-wrap items-center gap-2 text-sm' role='status'>
+          <span>{t('export.missing_key')}</span>
+          <Button size='sm' variant='outline' disabled={checking || inCompressing} onClick={() => handleCompress(true)}>
+            {t('export.use_local')}
+          </Button>
+          <Button size='sm' variant='ghost' onClick={() => openSettingsWindow({ subpath: 'tinypng', hash: 'tinypng-api-keys' })}>
+            {t('export.configure_key')}
+          </Button>
+        </div>
+      )}
+      {!!issue?.imagePaths.length && (
+        <Button size='sm' variant='outline' disabled={checking || inCompressing} onClick={() => chooseFolder(false)}>
+          {t('export.choose_image_folder')}
+        </Button>
+      )}
+      {issue?.videoFolder && (
+        <Button size='sm' variant='outline' disabled={checking || inCompressing} onClick={() => chooseFolder(true)}>
+          {t('export.choose_video_folder')}
+        </Button>
+      )}
+      <Button size='sm' disabled={disabledCompress} onClick={() => handleCompress()} className='relative'>
       <div
         className={cn(
           'absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition-opacity duration-300',
@@ -372,9 +387,10 @@ function ToolbarCompress() {
         )}
       >
         <Sparkles className='h-4 w-4' />
-        <span>{t('common.start')}</span>
+        <span>{t('export.start')}</span>
       </div>
-    </Button>
+      </Button>
+    </div>
   );
 }
 

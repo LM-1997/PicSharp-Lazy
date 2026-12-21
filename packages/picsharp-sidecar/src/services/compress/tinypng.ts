@@ -19,7 +19,7 @@ import { resizeFromSharpStream } from '../resize';
 import sharp, { Metadata } from 'sharp';
 import { addTextWatermark, addImageWatermark } from '../watermark';
 import { SaveMode, WatermarkType } from '../../constants';
-import { applyImageConversion } from './utils';
+import { applyImageConversion, shouldSaveImage } from './utils';
 import { imageOutputRecords, assertWatchInput } from '../output-records';
 
 export interface ImageTaskPayload {
@@ -158,16 +158,17 @@ async function downloadAndProcessImage(
     options.convert_alpha,
   );
 
-  await imageOutputRecords().publish(
+  const saved = await imageOutputRecords().publish(
     outputPath,
     async (temporary) => {
       if (hasTransformations) await pipeline(transformer, createWriteStream(temporary));
       else await copyFile(entryFilePath, temporary);
     },
     inputPath === outputPath ? options.watch_version : undefined,
+    inputPath === outputPath,
   );
 
-  return convert_results;
+  return { convert_results, outputPath: saved.path };
 }
 
 export async function processTinyPng(payload: ImageTaskPayload) {
@@ -189,7 +190,7 @@ export async function processTinyPng(payload: ImageTaskPayload) {
     tinypngResult = await upload(input_path, process_options.mime_type, process_options.api_key);
 
     const compressRatio = calCompressionRate(originalSize, tinypngResult.output.size);
-    const availableCompressRate = compressRatio >= (options.limit_compress_rate || 0);
+    const availableCompressRate = shouldSaveImage(compressRatio, options);
 
     const newOutputPath = await createOutputPath(input_path, {
       mode: options.save.mode,
@@ -198,9 +199,7 @@ export async function processTinyPng(payload: ImageTaskPayload) {
     });
 
     const originalTempPath = await copyFileToTemp(input_path, options.temp_dir);
-    let convert_results: any[] = [];
-
-    convert_results = await downloadAndProcessImage(
+    const { convert_results, outputPath: savedPath } = await downloadAndProcessImage(
       tinypngResult,
       input_path,
       newOutputPath,
@@ -212,14 +211,14 @@ export async function processTinyPng(payload: ImageTaskPayload) {
     return {
       input_path,
       input_size: originalSize,
-      output_path: newOutputPath,
-      output_size: availableCompressRate ? await getFileSize(newOutputPath) : originalSize,
+      output_path: savedPath,
+      output_size: availableCompressRate ? await getFileSize(savedPath) : originalSize,
       compression_rate: availableCompressRate
-        ? calCompressionRate(originalSize, await getFileSize(newOutputPath))
+        ? calCompressionRate(originalSize, await getFileSize(savedPath))
         : 0,
       original_temp_path: originalTempPath,
       available_compress_rate: availableCompressRate,
-      hash: await hashFile(newOutputPath),
+      hash: await hashFile(savedPath),
       debug: {
         compressionRate: compressRatio,
         options,

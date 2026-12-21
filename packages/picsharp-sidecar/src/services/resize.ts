@@ -92,6 +92,23 @@ export interface ResizeFromSharpStreamPayload {
   options: any;
 }
 
+export function exactResizeTarget(options: {
+  resize_enable?: boolean;
+  resize_dimensions?: number[];
+  resize_fit?: Fit;
+}) {
+  const [width, height] = options.resize_dimensions ?? [];
+  const fit = options.resize_fit;
+  if (
+    options.resize_enable &&
+    Number.isSafeInteger(width) && width > 0 &&
+    Number.isSafeInteger(height) && height > 0 &&
+    (fit === 'cover' || fit === 'contain')
+  ) {
+    return { width, height, fit };
+  }
+}
+
 export async function resizeFromSharpStream(
   params: ResizeFromSharpStreamPayload,
 ): Promise<Dimensions> {
@@ -103,6 +120,29 @@ export async function resizeFromSharpStream(
     isValidArray(options.resize_dimensions) &&
     options.resize_dimensions.some((dim: number) => dim > 0)
   ) {
+    const target = exactResizeTarget(options);
+    if (target) {
+      const metadata = 'autoOrient' in originalMetadata ? originalMetadata : await stream.metadata();
+      stream.autoOrient();
+      const cropPosition: [number, number] | undefined = options.resize_crop_position;
+      if (target.fit === 'cover' && cropPosition) {
+        const sourceWidth = metadata.autoOrient.width;
+        const sourceHeight = metadata.pageHeight ?? metadata.autoOrient.height;
+        const ratio = target.width / target.height;
+        const width = Math.max(1, Math.min(sourceWidth, Math.round(sourceHeight * ratio)));
+        const height = Math.max(1, Math.min(sourceHeight, Math.round(sourceWidth / ratio)));
+        stream.extract({
+          width,
+          height,
+          left: Math.round((sourceWidth - width) * cropPosition[0]),
+          top: Math.round((sourceHeight - height) * cropPosition[1]),
+        }).resize({ ...target, fit: 'fill' });
+      } else {
+        stream.resize(target);
+      }
+      return { width: target.width, height: target.height };
+    }
+
     const params: ResizeOptions = {
       fit: 'inside',
     };

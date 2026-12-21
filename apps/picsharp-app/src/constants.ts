@@ -93,6 +93,7 @@ export interface VideoEncodeSettings {
   resolution: VideoResolution;
   rotation: VideoRotation;
   aspect: VideoAspect;
+  crop_position?: [number, number];
   audio: VideoAudio;
   speed: VideoSpeed;
   custom_args: string;
@@ -130,6 +131,7 @@ export enum SettingsKey {
   VideoSpeed = 'video_speed',
   VideoCustomArgs = 'video_custom_args',
   CompressionMode = 'compression_mode',
+  CompressionImageOutputFormat = 'compression_image_output_format',
   CompressionType = 'compression_type',
   CompressionLevel = 'compression_level',
   CompressionKeepMetadata = 'compression_keep_metadata',

@@ -44,7 +44,7 @@ impl Default for WindowConfig {
     fn default() -> Self {
         Self {
             label: Some(format!("picsharp_{}", ID.fetch_add(1, Ordering::Relaxed))),
-            title: Some("PicSharp".to_string()),
+            title: Some("PicSharp-Lazy Studio".to_string()),
             width: Some(1024.0),
             height: Some(670.0),
             min_width: Some(1024.0),

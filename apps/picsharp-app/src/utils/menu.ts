@@ -18,14 +18,14 @@ declare global {
 export async function initAppMenu() {
   if (getCurrentWebviewWindow().label !== 'main' || !isMac) return;
   const appSubmenu = await Submenu.new({
-    text: 'PicSharp',
+    text: 'PicSharp-Lazy Studio',
     items: [
       await PredefinedMenuItem.new({
         text: t('menu.about'),
         item: {
           About: {
-            name: 'PicSharp',
-            comments: 'PicSharp',
+            name: 'PicSharp-Lazy Studio',
+            comments: 'PicSharp-Lazy Studio',
           },
         },
       }),
@@ -97,7 +97,7 @@ export async function initAppMenu() {
       await MenuItem.new({
         text: t('menu.report_issue'),
         action: () => {
-          open('https://github.com/AkiraBit/PicSharp/issues');
+          open('https://github.com/LM-1997/PicSharp-Lazy/issues');
         },
       }),
       await PredefinedMenuItem.new({
@@ -106,7 +106,7 @@ export async function initAppMenu() {
       await MenuItem.new({
         text: t('menu.star_on_github'),
         action: () => {
-          open('https://github.com/AkiraBit/PicSharp');
+          open('https://github.com/LM-1997/PicSharp-Lazy');
         },
       }),
     ],

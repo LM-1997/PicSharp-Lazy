@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { canonicalPath, readFileVersion } from './file-version';
 
 export interface FileCandidate {
@@ -88,20 +89,47 @@ export class OutputRecords {
     path: string,
     render: (temporary: string) => Promise<T>,
     expectedVersion?: string,
-  ): Promise<T> {
-    const key = await canonicalPath(path);
-    const temporary = join(dirname(key), `.picsharp-image-${randomUUID()}${extname(key)}`);
+    overwrite = true,
+  ): Promise<{ result: T; path: string }> {
+    const outputDirectory = await canonicalPath(dirname(path));
+    const temporary = join(outputDirectory, `.picsharp-image-${randomUUID()}${extname(path)}`);
     try {
       const result = await render(temporary);
-      await this.commit(key, temporary, expectedVersion);
-      return result;
+      const savedPath = await this.commit(path, temporary, expectedVersion, overwrite);
+      return { result, path: savedPath };
     } finally {
       await rm(temporary, { force: true });
     }
   }
 
-  async commit(path: string, temporary: string, expectedVersion?: string): Promise<void> {
-    const key = await canonicalPath(path);
+  async commit(
+    path: string,
+    temporary: string,
+    expectedVersion?: string,
+    overwrite = true,
+  ): Promise<string> {
+    const extension = extname(path);
+    const stem = path.slice(0, path.length - extension.length);
+    for (let index = 1; index < 10_000; index++) {
+      const candidate = index === 1 ? path : `${stem}_${index}${extension}`;
+      try {
+        return await this.commitTo(candidate, temporary, expectedVersion, overwrite);
+      } catch (error: any) {
+        if (overwrite || error.code !== 'EEXIST') throw error;
+      }
+    }
+    throw new Error(`同名输出过多，请更换输出目录或后缀：${path}`);
+  }
+
+  private async commitTo(
+    path: string,
+    temporary: string,
+    expectedVersion: string | undefined,
+    overwrite: boolean,
+  ): Promise<string> {
+    const key = overwrite
+      ? await canonicalPath(path)
+      : join(await canonicalPath(dirname(path)), basename(path));
     const pending = this.recordPath(key) + '.pending';
     let reserved = false;
     try {
@@ -120,8 +148,13 @@ export class OutputRecords {
       if (expectedVersion && (await readFileVersion(key)) !== expectedVersion) {
         throw new WatchInputChanged();
       }
-      await rename(temporary, key);
+      if (overwrite) {
+        await rename(temporary, key);
+      } else {
+        await copyFile(temporary, key, constants.COPYFILE_EXCL);
+      }
       await this.remember(key);
+      return key;
     } finally {
       if (reserved) await rm(pending, { force: true });
     }

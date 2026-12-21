@@ -1,14 +1,12 @@
 import { useEffect, useRef, useContext } from 'react';
 import { UnlistenFn } from '@tauri-apps/api/event';
-import { isFunction } from 'radash';
 import { open } from '@tauri-apps/plugin-dialog';
 import { parsePaths } from '../../utils/fs';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { Folder, Upload, History } from 'lucide-react';
 import useCompressionStore from '../../store/compression';
 import { CompressionContext } from '.';
-import { isValidArray, sleep } from '@/utils';
-import { useNavigate } from '@/hooks/useNavigate';
+import { isValidArray } from '@/utils';
 import { VALID_MEDIA_EXTS } from '@/constants';
 import { useI18n } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -21,11 +19,9 @@ import FormatsTips from './formats-tips';
 import { restoreVideoHistory } from '@/utils/video';
 import { useReport } from '@/hooks/useReport';
 
-function ClassicCompressionGuide() {
+function ClassicCompressionGuide({ compact = false }: { compact?: boolean }) {
   const { progressRef } = useContext(CompressionContext);
-  const dragDropController = useRef<UnlistenFn | null>(null);
   const dropzoneRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
   const t = useI18n();
   const { messageApi } = useContext(AppContext);
   const r = useReport();
@@ -42,9 +38,7 @@ function ClassicCompressionGuide() {
         });
         return;
       }
-      useCompressionStore.getState().setWorking(true);
-      useCompressionStore.getState().setFiles(files);
-      navigate('/compression/classic/workspace');
+      useCompressionStore.getState().appendFiles(files);
       setTimeout(() => {
         progressRef.current?.done();
       }, 100);
@@ -81,23 +75,28 @@ function ClassicCompressionGuide() {
   };
 
   useEffect(() => {
-    const setupDragDrop = async () => {
-      dragDropController.current = await getCurrentWebview().onDragDropEvent(async (event) => {
-        if (!dropzoneRef.current) return;
+    const listening: Promise<UnlistenFn> = getCurrentWebview().onDragDropEvent(async (event) => {
+      if (!dropzoneRef.current) return;
 
-        if (event.payload.type === 'enter') {
-          dropzoneRef.current.classList.add('drag-active');
-        } else if (event.payload.type === 'leave') {
-          dropzoneRef.current.classList.remove('drag-active');
-        } else if (event.payload.type === 'drop') {
-          dropzoneRef.current.classList.remove('drag-active');
-          handleFiles(event.payload.paths);
-        }
-      });
-    };
+      if (event.payload.type === 'enter') {
+        dropzoneRef.current.classList.add('drag-active');
+      } else if (event.payload.type === 'leave') {
+        dropzoneRef.current.classList.remove('drag-active');
+      } else if (event.payload.type === 'drop') {
+        dropzoneRef.current.classList.remove('drag-active');
+        handleFiles(event.payload.paths);
+      }
+    });
+    listening.catch(console.error);
 
     const handlePaste = async (event: ClipboardEvent) => {
-      let messageKey = 'parse-clipboard-images';
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest('input, textarea, [contenteditable]')
+      ) {
+        return;
+      }
+      const messageKey = 'parse-clipboard-images';
       try {
         event.preventDefault();
         messageApi?.loading({
@@ -137,18 +136,10 @@ function ClassicCompressionGuide() {
       }
     };
 
-    const setupPasteListener = () => {
-      document.addEventListener('paste', handlePaste);
-    };
-
-    setupDragDrop();
-    setupPasteListener();
+    document.addEventListener('paste', handlePaste);
 
     return () => {
-      if (isFunction(dragDropController.current)) {
-        dragDropController.current();
-      }
-      dragDropController.current = null;
+      listening.then((unlisten) => unlisten()).catch(() => {});
       document.removeEventListener('paste', handlePaste);
     };
   }, []);
@@ -160,59 +151,59 @@ function ClassicCompressionGuide() {
   return (
     <div
       ref={dropzoneRef}
-      className='group relative flex h-full flex-col items-center justify-center p-6 transition-all duration-300 [&.drag-active]:from-indigo-50/50 [&.drag-active]:to-indigo-100/50'
+      className={
+        compact
+          ? 'group relative flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2'
+          : 'group relative flex h-full flex-col items-center justify-center p-6'
+      }
     >
-      <UploadWidget />
-      <div className='relative mt-4 text-center'>
-        <p className='mx-auto max-w-2xl text-lg'>
-          {t('page.compression.classic.upload_description')}
-        </p>
-      </div>
+      {!compact && (
+        <>
+          <UploadWidget />
+          <p className='relative mt-4 max-w-md text-center text-lg'>
+            {t('page.compression.classic.upload_description')}
+          </p>
+        </>
+      )}
 
-      <div className='relative w-full max-w-5xl'>
-        <div className='flex flex-col gap-8 md:flex-row'>
-          <div className='flex-1'>
-            <div className='group relative flex flex-col items-center justify-center gap-6 p-8'>
-              <div className='text-center'>
-                <div className='flex flex-col items-center justify-center gap-3 sm:flex-row'>
-                  <Button onClick={handleSelectFile} variant='secondary'>
-                    <Upload size={18} />
-                    {t('page.compression.classic.upload_file')}
-                  </Button>
-                  <Button
-                    variant='secondary'
-                    onClick={async () => {
-                      try {
-                        const files = await restoreVideoHistory();
-                        if (!files.length) {
-                          messageApi?.info(t('video.history_empty'));
-                          return;
-                        }
-                        useCompressionStore.getState().setFiles(files);
-                        useCompressionStore.getState().setWorking(true);
-                        navigate('/compression/classic/workspace');
-                      } catch (error) {
-                        messageApi?.error(String(error));
-                      }
-                    }}
-                  >
-                    <History size={18} />
-                    {t('video.history')}
-                  </Button>
-                  <Button onClick={handleSelectDirectory} variant='secondary'>
-                    <Folder size={18} />
-                    {t('page.compression.classic.upload_directory')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div
+        className={
+          compact ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap justify-center gap-3 py-8'
+        }
+      >
+        <Button onClick={handleSelectFile} variant='secondary'>
+          <Upload size={18} />
+          {t('page.compression.classic.upload_file')}
+        </Button>
+        <Button onClick={handleSelectDirectory} variant='secondary'>
+          <Folder size={18} />
+          {t('page.compression.classic.upload_directory')}
+        </Button>
+        <Button
+          variant={compact ? 'ghost' : 'secondary'}
+          onClick={async () => {
+            try {
+              const files = await restoreVideoHistory();
+              if (!files.length) {
+                messageApi?.info(t('video.history_empty'));
+                return;
+              }
+              useCompressionStore.getState().appendFiles(files);
+            } catch (error) {
+              messageApi?.error(String(error));
+            }
+          }}
+        >
+          <History size={18} />
+          {t('video.history')}
+        </Button>
       </div>
-      <div className='absolute bottom-2 right-2'>
+      <div className={compact ? 'ml-auto' : 'absolute bottom-2 right-2'}>
         <FormatsTips />
       </div>
-      <div className='pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-neutral-100/80 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 dark:bg-neutral-800/80 [.drag-active_&]:opacity-100'></div>
+      <div className='bg-background/90 pointer-events-none absolute inset-0 z-50 flex items-center justify-center gap-2 px-2 text-center text-sm opacity-0 backdrop-blur-sm transition-opacity [.drag-active_&]:opacity-100'>
+        <Upload className='size-4 shrink-0' /> {t('page.compression.classic.upload_description')}
+      </div>
     </div>
   );
 }

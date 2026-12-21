@@ -4,6 +4,7 @@ import useAppStore from './app';
 import { ICompressor } from '@/utils/compressor';
 import { clearImageViewerCache } from '@/components/image-viewer/cache';
 import { trimWatchHistory } from '@/utils/watch-history';
+import type { ImageExportSpec } from '@/utils/image-exports';
 
 interface CompressionState {
   working: boolean;
@@ -13,6 +14,7 @@ interface CompressionState {
   files: FileInfo[];
   fileMap: Map<string, FileInfo>;
   selectedFiles: string[];
+  imageExportSpecs: ImageExportSpec[];
 }
 
 interface CompressionAction {
@@ -20,6 +22,9 @@ interface CompressionAction {
   setInCompressing: (inCompressing: boolean) => void;
   setWatchingFolder: (path: string) => void;
   setFiles: (files: FileInfo[]) => void;
+  appendFiles: (files: FileInfo[]) => void;
+  setSelectedFiles: (paths: string[]) => void;
+  setImageExportSpecs: (specs: ImageExportSpec[]) => void;
   removeFile: (path: string) => void;
   restartCompression: () => void;
   reset: () => void;
@@ -33,6 +38,7 @@ const useCompressionStore = create<CompressionState & CompressionAction>((set, g
   files: [],
   fileMap: new Map(),
   selectedFiles: [],
+  imageExportSpecs: [],
   inCompressing: false,
   setWorking: (value: boolean) => {
     set({ working: value });
@@ -51,6 +57,25 @@ const useCompressionStore = create<CompressionState & CompressionAction>((set, g
       selectedFiles: files.map((file) => file.path),
     });
   },
+  appendFiles: (incoming) => {
+    const { files, selectedFiles, fileMap } = get();
+    const nextMap = new Map(fileMap);
+    const additions = incoming.filter((file) => {
+      if (nextMap.has(file.path)) return false;
+      nextMap.set(file.path, file);
+      return true;
+    });
+    if (additions.length) {
+      set({
+        files: [...files, ...additions],
+        fileMap: nextMap,
+        selectedFiles: [...selectedFiles, ...additions.map((file) => file.path)],
+        working: true,
+      });
+    }
+  },
+  setSelectedFiles: (paths) => set({ selectedFiles: paths }),
+  setImageExportSpecs: (specs) => set({ imageExportSpecs: specs }),
   trimWatchHistory: () => {
     if (!get().watchingFolder) return;
     const files = trimWatchHistory(get().files);
@@ -112,6 +137,7 @@ const useCompressionStore = create<CompressionState & CompressionAction>((set, g
       files: [],
       fileMap: new Map(),
       selectedFiles: [],
+      imageExportSpecs: [],
     });
   },
 }));

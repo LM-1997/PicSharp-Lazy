@@ -12,6 +12,7 @@ import { openSettingsWindow } from '@/utils/window';
 import message from '@/components/message';
 
 export const blockCompressionRoutes = [
+  '/compression/classic',
   '/compression/classic/workspace',
   '/compression/watch/workspace',
 ];
@@ -42,14 +43,22 @@ export function useNavigate() {
         return;
       }
 
-      if (blockCompressionRoutes.includes(location.pathname) && state.inCompressing) {
+      const withinBatch = (path: string) =>
+        path.startsWith('/compression/classic') || path === '/compression/platforms';
+      const hasWorkspace =
+        blockCompressionRoutes.includes(location.pathname) ||
+        (withinBatch(location.pathname) && state.working);
+      const keepBatch =
+        withinBatch(location.pathname) && withinBatch(nextUrl) && !state.watchingFolder;
+
+      if (hasWorkspace && !keepBatch && state.inCompressing) {
         message.warning({
           title: t('tips.please_wait_for_compression_to_finish'),
         });
         return;
       }
 
-      if (blockCompressionRoutes.includes(location.pathname) && state.working) {
+      if (hasWorkspace && !keepBatch && state.working) {
         if (confirm) {
           const answer = await message.confirm({
             title: t('tips.are_you_sure_to_exit'),
